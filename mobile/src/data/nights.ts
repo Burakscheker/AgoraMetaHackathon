@@ -1,6 +1,5 @@
 import { collection, doc, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc } from 'firebase/firestore';
 
-import type { Night } from '@/engine';
 import { db } from '@/lib/firebase';
 
 import type { Subscribe } from './useLive';
@@ -9,17 +8,7 @@ import type { NightDoc, WithId } from './types';
 
 const nightsCol = (uid: string) => collection(db, 'users', uid, 'nights');
 
-/** Firestore field names to the engine's short ones. */
-export const toNight = (d: NightDoc): Night => ({
-  c: d.lastCaffeine,
-  s: d.screenOff,
-  b: d.bedtime,
-  sl: d.sleepHours,
-  fo: d.focusHours,
-  en: d.energy,
-});
-
-/** The last 60 nights, oldest first (the order the regression was fitted in on the demo). */
+/** The last 60 nights, oldest first. */
 export const watchNights =
   (uid: string): Subscribe<WithId<NightDoc>[]> =>
   (onData, onError) =>

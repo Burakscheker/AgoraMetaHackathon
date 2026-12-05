@@ -10,14 +10,14 @@ export function SetupNeeded() {
   }, []);
   return (
     <Screen>
-      <Mono>Setup</Mono>
-      <H1>Firebase is not configured yet.</H1>
+      <Mono>Kurulum</Mono>
+      <H1>Firebase henüz ayarlanmadı.</H1>
       <Card>
-        <Body>1. Copy mobile/.env.example to mobile/.env.</Body>
-        <Body>2. Paste the web app config from Firebase console → Project settings → Your apps.</Body>
-        <Body>3. Restart with npx expo start -c (Expo reads .env only at start).</Body>
+        <Body>1. mobile/.env.example dosyasını mobile/.env olarak kopyala.</Body>
+        <Body>2. Firebase console → Project settings → Your apps kısmındaki web ayarlarını yapıştır.</Body>
+        <Body>3. npx expo start -c ile yeniden başlat (Expo .env’i sadece açılışta okur).</Body>
       </Card>
-      <Small>Full steps are in the README under “Firebase setup”.</Small>
+      <Small>Tüm adımlar README’de, “Firebase setup” başlığında.</Small>
     </Screen>
   );
 }

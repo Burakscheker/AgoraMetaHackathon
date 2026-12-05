@@ -1,7 +1,9 @@
-import { collection, doc, getDoc, getDocs, limitToLast, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limitToLast, onSnapshot, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
 
 import { isoDate } from '@/data/nights';
-import type { BodyInput, DayDoc, DayInput, HealthSetupDoc, MealDoc, NightDoc, SurveyAnswers, Targets, TobaccoInput } from '@/data/types';
+import { withId } from '@/data/types';
+import type { Subscribe } from '@/data/useLive';
+import type { BodyInput, DayDoc, WithId, DayInput, HealthSetupDoc, MealDoc, NightDoc, SurveyAnswers, Targets, TobaccoInput } from '@/data/types';
 import { db } from '@/lib/firebase';
 
 import { apiPost } from './api';
@@ -46,6 +48,16 @@ export function parseDayNote(text: string, tracksTobacco: boolean) {
 }
 
 export const todayId = () => isoDate(new Date());
+
+/** The last 30 closed days, oldest first: the score trend on the home screen. */
+export const watchDays =
+  (uid: string): Subscribe<WithId<DayDoc>[]> =>
+  (onData, onError) =>
+    onSnapshot(
+      query(collection(db, 'users', uid, 'days'), orderBy('date', 'asc'), limitToLast(30)),
+      (s) => onData(s.docs.map((d) => withId<DayDoc>(d))),
+      onError,
+    );
 
 export async function getDay(uid: string, date = todayId()): Promise<DayDoc | null> {
   const s = await getDoc(dayDoc(uid, date));
@@ -118,7 +130,7 @@ export interface ClosedDay {
 /** Closes today: the server scores the day and moves the health score a step towards it. One close per day. */
 export async function closeDay(uid: string, setup: HealthSetupDoc, currentScore: number, entry: LogEntry): Promise<ClosedDay> {
   const date = todayId();
-  if (await getDay(uid, date)) throw new Error('Today is already closed. Come back tomorrow.');
+  if (await getDay(uid, date)) throw new Error('Bugün zaten kapatıldı. Yarın tekrar gel.');
   const input = await buildDayInput(uid, entry);
   const res = await apiPost<{ dayScore: number; score: number; items: Record<string, number | null> }>('/score/day', {
     currentScore,

@@ -44,15 +44,15 @@ function RootStack() {
       }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="post/new" options={{ presentation: 'modal', headerShown: true, title: 'New post' }} />
-        <Stack.Screen name="night/new" options={{ presentation: 'modal', headerShown: true, title: 'Log a night' }} />
-        <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Leaderboard' }} />
-        <Stack.Screen name="health/setup" options={{ presentation: 'modal', headerShown: true, title: 'Your health score' }} />
-        <Stack.Screen name="health/checkin" options={{ presentation: 'modal', headerShown: true, title: 'Daily check-in' }} />
+        <Stack.Screen name="post/new" options={{ presentation: 'modal', headerShown: true, title: 'Yeni paylaşım' }} />
+        <Stack.Screen name="night/new" options={{ presentation: 'modal', headerShown: true, title: 'Gece kaydı' }} />
+        <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Sıralama' }} />
+        <Stack.Screen name="health/setup" options={{ presentation: 'modal', headerShown: true, title: 'Sağlık skoru anketi' }} />
+        <Stack.Screen name="health/checkin" options={{ presentation: 'modal', headerShown: true, title: 'Günü kapat' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
-        <Stack.Screen name="sign-up" options={{ headerShown: true, title: 'Create account' }} />
+        <Stack.Screen name="sign-up" options={{ headerShown: true, title: 'Hesap oluştur' }} />
       </Stack.Protected>
     </Stack>
   );

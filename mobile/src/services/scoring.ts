@@ -6,7 +6,7 @@ import { db } from '@/lib/firebase';
 /**
  * The scoring system's single entry point. Screens call `recordActivity` when something worth
  * points happens; everything about how many points and which badges lives in this file.
- * The tables below are placeholders for the scoring team to replace.
+ * XP and badges reward using the app; the health score itself comes from the server (services/health.ts).
  */
 
 export type ActivityMeta = Record<string, string | number | boolean>;
@@ -18,13 +18,12 @@ export interface Activity {
 
 /** Points per activity. Placeholder values. */
 export const POINTS: Record<ActivityType, number> = {
-  simulation_run: 5,
-  night_logged: 10,
+  survey_done: 20,
+  checkin_done: 10,
+  night_logged: 5,
   meal_logged: 5,
-  post_created: 10,
+  post_created: 5,
   post_liked: 1,
-  card_shared: 15,
-  experiment_run: 20,
 };
 
 export interface Badge {
@@ -34,13 +33,13 @@ export interface Badge {
   earnedBy: (a: Required<Activity>) => boolean;
 }
 
-/** The five badges from the demo page. */
+/** Badges shown on the profile. */
 export const BADGES: readonly Badge[] = [
-  { id: 'first_simulation', name: 'First simulation', earnedBy: (a) => a.type === 'simulation_run' },
-  { id: 'logging_streak_7', name: '7-night logging streak', earnedBy: (a) => a.type === 'night_logged' && Number(a.meta.streak ?? 0) >= 7 },
-  { id: 'time_traveller', name: 'Time traveller: 10 years', earnedBy: (a) => a.type === 'simulation_run' && a.meta.horizon === 3650 },
-  { id: 'two_week_experiment', name: 'Two-week experiment', earnedBy: (a) => a.type === 'experiment_run' },
-  { id: 'first_share', name: 'First share', earnedBy: (a) => a.type === 'card_shared' },
+  { id: 'first_score', name: 'İlk sağlık skoru', earnedBy: (a) => a.type === 'survey_done' },
+  { id: 'first_checkin', name: 'İlk günlük check-in', earnedBy: (a) => a.type === 'checkin_done' },
+  { id: 'logging_streak_7', name: '7 gecelik kayıt serisi', earnedBy: (a) => a.type === 'night_logged' && Number(a.meta.streak ?? 0) >= 7 },
+  { id: 'first_meal', name: 'İlk öğün fotoğrafı', earnedBy: (a) => a.type === 'meal_logged' },
+  { id: 'first_post', name: 'İlk paylaşım', earnedBy: (a) => a.type === 'post_created' },
 ];
 
 /**

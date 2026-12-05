@@ -1,10 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Image } from 'react-native';
 
-import { FutureCardView } from '@/components/FutureCardView';
 import { createPost, MAX_POST_LENGTH } from '@/data/posts';
-import type { FutureCard } from '@/data/types';
 import { useSignedIn } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { pickImage } from '@/services/media';
@@ -14,14 +12,6 @@ import { Field, Ghost, Notice, Pill, Row, Screen, Small } from '@/ui/components'
 
 export default function NewPostScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ card?: string }>();
-  const card = useMemo<FutureCard | null>(() => {
-    try {
-      return params.card ? (JSON.parse(params.card) as FutureCard) : null;
-    } catch {
-      return null;
-    }
-  }, [params.card]);
   const { uid, author, profile } = useSignedIn();
   const [text, setText] = useState('');
   const [image, setImage] = useState<PickedImage | null>(null);
@@ -42,8 +32,8 @@ export default function NewPostScreen() {
     setBusy(true);
     setError(null);
     try {
-      await createPost(author, { text, image: image?.uri ?? null, card });
-      await recordActivity(uid, { type: card ? 'card_shared' : 'post_created', meta: { withImage: image !== null } }, profile?.badges ?? []);
+      await createPost(author, { text, image: image?.uri ?? null });
+      await recordActivity(uid, { type: 'post_created', meta: { withImage: image !== null } }, profile?.badges ?? []);
       router.back();
     } catch (e) {
       setError(friendlyError(e));
@@ -55,24 +45,23 @@ export default function NewPostScreen() {
     <Screen edges={['bottom']}>
       {error && <Notice tone="error">{error}</Notice>}
       <Field
-        label={card ? 'Say something about your future self' : 'What’s up?'}
+        label="Ne paylaşmak istersin?"
         value={text}
         onChangeText={setText}
         multiline
         maxLength={MAX_POST_LENGTH}
-        placeholder={card ? 'One change, two futures…' : 'A good night, a meal, a small win…'}
+        placeholder="İyi bir gece, bir öğün, küçük bir başarı…"
       />
       <Small>
         {text.length}/{MAX_POST_LENGTH}
       </Small>
-      {card && <FutureCardView card={card} compact />}
       {image && <Image source={{ uri: image.uri }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 6 }} resizeMode="cover" />}
       <Row style={{ flexWrap: 'wrap' }}>
-        <Ghost small label={image ? 'Change photo' : 'Add photo'} onPress={() => attach('library')} />
-        <Ghost small label="Camera" onPress={() => attach('camera')} />
-        {image && <Ghost small label="Remove photo" onPress={() => setImage(null)} />}
+        <Ghost small label={image ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'} onPress={() => attach('library')} />
+        <Ghost small label="Kamera" onPress={() => attach('camera')} />
+        {image && <Ghost small label="Fotoğrafı kaldır" onPress={() => setImage(null)} />}
       </Row>
-      <Pill label="Post" onPress={submit} loading={busy} disabled={!text.trim() && !image && !card} />
+      <Pill label="Paylaş" onPress={submit} loading={busy} disabled={!text.trim() && !image} />
     </Screen>
   );
 }
