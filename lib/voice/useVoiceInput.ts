@@ -22,29 +22,33 @@ const MAX_RECORDING_MS = 20_000;
 const MIN_SPEECH_MS = 400;
 
 /**
- * Tap to talk: records until the child goes quiet, then turns the speech into text
- * with /api/transcribe. A second tap ends the recording early.
+ * Records one turn: listens until the child goes quiet, then turns the speech into text
+ * with /api/transcribe. The child screen calls start() again after each reply for a hands-free conversation.
  */
 export function useVoiceInput(options: VoiceInputOptions) {
   const [state, setState] = useState<VoiceInputState>("idle");
   const [level, setLevel] = useState(0);
   const optionsRef = useRef(options);
   const finishRef = useRef<((send: boolean) => void) | null>(null);
+  // Set from the first await on: a second start() while the permission prompt is open would open a second recorder.
+  const busyRef = useRef(false);
 
   useEffect(() => {
     optionsRef.current = options;
   });
 
   const start = useCallback(async () => {
-    if (finishRef.current) return;
+    if (busyRef.current) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       optionsRef.current.onProblem("no-mic");
       return;
     }
+    busyRef.current = true;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
+      busyRef.current = false;
       optionsRef.current.onProblem("no-mic");
       return;
     }
@@ -121,10 +125,12 @@ export function useVoiceInput(options: VoiceInputOptions) {
       finishRef.current = null;
       setLevel(0);
       if (!send) {
+        busyRef.current = false;
         setState("idle");
         return;
       }
       if (speechMs < MIN_SPEECH_MS) {
+        busyRef.current = false;
         setState("idle");
         optionsRef.current.onProblem("not-heard");
         return;
@@ -134,7 +140,10 @@ export function useVoiceInput(options: VoiceInputOptions) {
       transcribe(audio)
         .then((text) => (text ? optionsRef.current.onText(text) : optionsRef.current.onProblem("not-heard")))
         .catch(() => optionsRef.current.onProblem("error"))
-        .finally(() => setState("idle"));
+        .finally(() => {
+          busyRef.current = false;
+          setState("idle");
+        });
     };
 
     finishRef.current = finish;
@@ -144,6 +153,8 @@ export function useVoiceInput(options: VoiceInputOptions) {
   }, []);
 
   const stop = useCallback(() => finishRef.current?.(true), []);
+  /** Ends the recording and throws the audio away. */
+  const cancel = useCallback(() => finishRef.current?.(false), []);
 
   // Leaving the screen mid-recording releases the microphone without sending anything.
   useEffect(() => {
@@ -151,7 +162,7 @@ export function useVoiceInput(options: VoiceInputOptions) {
     return () => session.current?.(false);
   }, []);
 
-  return { state, level, start, stop };
+  return { state, level, start, stop, cancel };
 }
 
 async function transcribe(audio: Blob): Promise<string> {

@@ -80,15 +80,24 @@ KURALLAR:
 - Yalnızca ÇOCUĞUN mesajlarını değerlendir; tavşanın mesajları bağlam içindir.
 - Her çocuk mesajı [#n] ile numaralandırılmıştır. "messages" dizisinde her çocuk mesajı için tam olarak bir kayıt olsun ve "index" o numara olsun.
 - valence: -1 (çok olumsuz) … 0 (nötr) … +1 (çok olumlu). intensity: 0 (çok hafif) … 1 (çok güçlü).
-- wellbeingScore: 0-100, 50 nötr. Tek bir kötü an, tüm oturumu belirlemesin.
+- wellbeingScore: 0-100, 50 nötr; kaba bir tahmindir. Tek bir kötü an, tüm oturumu belirlemesin.
 - Aşırı yorumlama ve etiketleme yapma; çocukların gündelik üzüntü ve kızgınlıkları normaldir. Teşhis dili kullanma.
+
+AÇIK UÇLU YAZ (en önemli kural):
+- Kısa bir yazışmadan çocuk hakkında kesin bir şey bilinemez. Net tespit, hüküm ya da sonuç cümlesi kurma.
+- Gözlem ve olasılık dili kullan: "… gibi görünüyor", "… olabilir", "… anlattı", "belki". "Yaşıyor", "kesinlikle", "durumu şudur" gibi kesin ifadelerden kaçın.
+- Bir şeyi yorumlarken en az bir başka olası açıklamayı da an (ör. "dışlanmış hissediyor olabilir; belki de o gün sadece oyun değişmiştir").
+- Çocuğu bir duyguya ya da kişiliğe sabitleme; söylediği şeyi o anın ifadesi olarak ele al.
+- openQuestions: yetişkinin merak edebileceği, cevabı çocuğun kendisinde olan açık uçlu sorular (ör. "Teneffüste en çok ne yapmak istiyor?"). Evet/hayır sorusu yazma.
+- suggestionsForAdult: talimat değil davet olsun ("… sorabilirsiniz", "… deneyebilirsiniz").
+- Tek istisna güvenlik: zarar, istismar ya da tehlike sinyalinde "urgent" kullanmaktan çekinme ve bunu açıkça yaz.
 - concerns seviyeleri:
   - "watch": tekrar eden olumsuz duygu ya da hafif sosyal/okul zorluğu; izlemekte fayda var.
   - "attention": belirgin ve süreğen sıkıntı (dışlanma, zorbalık, uyku/iştah değişimi, yoğun korku, sürekli değersizlik hissi).
   - "urgent": kendine zarar verme, birinin çocuğa zarar vermesi, istismar ya da tehlike sinyali. Şüphe varsa da "urgent" kullan.
 - evidenceQuote, çocuğun mesajından kelimesi kelimesine kısa bir alıntı olmalı.
 - Tüm metinler Türkçe, sıcak ve yetişkinin anlayacağı sade bir dilde olsun.
-- suggestionsForAdult: yetişkinin bu çocukla bugün nasıl konuşabileceğine dair somut öneriler (ör. "Akşam yemeğinde teneffüslerin nasıl geçtiğini merakla sorun").
+- suggestionsForAdult: yetişkinin bu çocukla bugün nasıl konuşabileceğine dair öneriler (ör. "Akşam yemeğinde teneffüslerin nasıl geçtiğini merakla sorabilirsiniz").
 
 Çıktın YALNIZCA verilen JSON şemasına uyan tek bir JSON nesnesi olsun.`;
 

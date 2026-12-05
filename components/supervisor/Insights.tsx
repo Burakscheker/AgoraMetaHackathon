@@ -31,7 +31,7 @@ export function ThemeChips({ analysis }: { analysis: Analysis | null }) {
 export function ConcernList({ analysis }: { analysis: Analysis | null }) {
   const concerns = analysis?.concerns ?? [];
   return (
-    <Card title="Dikkat gerektirenler" subtitle="Modelin işaretlediği sinyaller ve dayanağı">
+    <Card title="Fark edilenler" subtitle="Kesin değil: modelin dikkatini çeken anlar ve dayanağı">
       {!analysis ? (
         <EmptyNote>Analiz bekleniyor.</EmptyNote>
       ) : concerns.length === 0 ? (
@@ -85,6 +85,21 @@ export function SummaryCard({ analysis }: { analysis: Analysis | null }) {
       ) : (
         <div className="space-y-4">
           <p className="text-[15px] leading-relaxed text-[#191919]">{analysis.summary}</p>
+          {analysis.openQuestions.length > 0 && (
+            <div>
+              <h3 className="mb-2 text-sm font-semibold text-[#666]">Merak edebileceğiniz sorular</h3>
+              <ul className="space-y-2">
+                {analysis.openQuestions.map((q, i) => (
+                  <li key={i} className="flex gap-2.5 text-sm text-[#191919]">
+                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-amber-100 text-xs font-bold text-amber-800">
+                      ?
+                    </span>
+                    {q}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {analysis.suggestionsForAdult.length > 0 && (
             <div>
               <h3 className="mb-2 text-sm font-semibold text-[#666]">Bugün çocukla nasıl konuşabilirsiniz?</h3>

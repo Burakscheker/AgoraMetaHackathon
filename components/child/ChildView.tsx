@@ -18,6 +18,8 @@ const VOICE_HINTS: Record<VoiceProblem, string> = {
   "no-mic": "Seni duyabilmem için bir büyüğünden mikrofon izni istemelisin 🐰",
   error: OOPS,
 };
+/** Quiet listening turns in a row before the conversation pauses (each waits about 7 seconds). */
+const MAX_SILENT_TURNS = 2;
 
 export function ChildView() {
   const profile = useApp((s) => s.profile);
@@ -40,12 +42,31 @@ export function ChildView() {
     void sendChildMessage(text);
   };
 
+  // Hands-free conversation: after each reply the bunny listens again until the mic button ends it.
+  const [conversation, setConversation] = useState(false);
+  const silentTurns = useRef(0);
+
+  const endConversation = (problem?: VoiceProblem) => {
+    setConversation(false);
+    silentTurns.current = 0;
+    if (!problem) return;
+    const text = VOICE_HINTS[problem];
+    setHint({ id: Date.now(), text });
+    if (voiceEnabled) void speak(text);
+  };
+
   const voiceInput = useVoiceInput({
-    onText: send,
+    onText: (text) => {
+      silentTurns.current = 0;
+      send(text);
+    },
     onProblem: (problem) => {
-      const text = VOICE_HINTS[problem];
-      setHint({ id: Date.now(), text });
-      if (voiceEnabled) void speak(text);
+      // A child who is thinking stays quiet for a while; keep listening a few times before giving up.
+      if (problem === "not-heard" && silentTurns.current < MAX_SILENT_TURNS) {
+        silentTurns.current += 1;
+        return;
+      }
+      endConversation(problem);
     },
   });
 
@@ -62,6 +83,16 @@ export function ChildView() {
   const listening = voiceInput.state === "recording";
   // An unanswered child message after a reload counts as failed too, so the retry button shows.
   const failed = bunnyStatus === "error" || (!thinking && messages.at(-1)?.role === "child");
+
+  // Listen again once the bunny has finished. The short delay lets a reply that just arrived start
+  // speaking first (that re-runs this effect and cancels the timer), so the mic never hears the bunny.
+  const { start: startListening, cancel: cancelListening } = voiceInput;
+  const idle = voiceInput.state === "idle";
+  useEffect(() => {
+    if (!conversation || !idle || thinking || speaking || typing || failed) return;
+    const timer = setTimeout(() => void startListening(), 500);
+    return () => clearTimeout(timer);
+  }, [conversation, idle, thinking, speaking, typing, failed, startListening]);
   const lastBunny = messages.findLast((m) => m.role === "bunny");
   const lastChild = messages.findLast((m) => m.role === "child");
   const bubbleText = failed ? OOPS : (hint?.text ?? lastBunny?.text ?? openingLine(profile));
@@ -133,17 +164,22 @@ export function ChildView() {
             mic={
               capabilities?.stt ? (
                 <MicButton
+                  active={conversation}
                   state={voiceInput.state}
                   level={voiceInput.level}
                   disabled={thinking}
                   onClick={() => {
-                    if (listening) {
-                      voiceInput.stop();
+                    if (conversation) {
+                      cancelListening();
+                      endConversation();
                       return;
                     }
                     // The bunny must be quiet, or the microphone hears her instead of the child.
                     stopSpeaking();
-                    void voiceInput.start();
+                    setHint(null);
+                    silentTurns.current = 0;
+                    setConversation(true);
+                    void startListening();
                   }}
                 />
               ) : null

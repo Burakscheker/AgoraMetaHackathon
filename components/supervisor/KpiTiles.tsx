@@ -26,7 +26,7 @@ export function KpiTiles({ analysis, childMessages }: KpiTilesProps) {
         )}
       </Tile>
 
-      <Tile label="İyi oluş skoru" hint="0–100, 50 nötr">
+      <Tile label="İyi oluş tahmini" hint="kaba tahmin, 50 nötr">
         {score === undefined ? (
           "—"
         ) : (

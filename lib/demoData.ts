@@ -55,20 +55,26 @@ export const demoAnalysis: Analysis = {
     {
       level: "attention",
       reason:
-        "Teneffüslerde birkaç gündür oyunlara dahil edilmediğini anlatıyor. Süreğen bir sosyal dışlanma olabilir.",
+        "Teneffüslerde birkaç gündür oyunlara dahil edilmediğini anlatıyor. Dışlanmış hissediyor olabilir; belki de arkadaş grubunda oyunlar değişmiştir.",
       evidenceQuote: "teneffüste kimse benimle oynamadı",
     },
     {
       level: "watch",
-      reason: "Okulu düşününce gece uyumakta zorlandığını söylüyor.",
+      reason:
+        "Okulu düşününce gece uyumakta zorlandığını anlattı. Okulla ilgili bir kaygı olabilir; belki de o geceye özgü bir şeydir.",
       evidenceQuote: "bazen gece okula gitmeyi düşününce uyuyamıyorum",
     },
   ],
   summary:
-    "Ela okulda, özellikle teneffüslerde arkadaşları tarafından oyunlara alınmadığını ve bunun birkaç gündür sürdüğünü anlattı. Kedisi Minnoş'tan söz ederken belirgin biçimde neşelendi. Okul düşüncesinin geceleri uykusunu etkilediğini belirtti; konuşmanın sonunda annesiyle paylaşmaya açık görünüyor.",
+    "Ela, teneffüslerde oyunlara alınmadığını ve bunun birkaç gündür böyle olduğunu anlattı. Kedisi Minnoş'tan söz ederken daha neşeli görünüyordu. Okul düşüncesinin bazı geceler uykusunu etkilediğini söyledi; konuşmanın sonunda annesiyle paylaşmaya açık gibiydi.",
+  openQuestions: [
+    "Teneffüste en çok hangi oyunu oynamak istiyor, kimlerle?",
+    "Minnoş'la vakit geçirmek ona neler hissettiriyor?",
+    "Okulda kendini en rahat hissettiği an hangisi?",
+  ],
   suggestionsForAdult: [
-    "Akşam sakin bir anda, yargılamadan teneffüslerin nasıl geçtiğini merakla sorun; 'Pamuk'a anlattığını duydum' demek yerine kendi sözleriyle anlatmasına alan açın.",
-    "Saklambaç gibi sevdiği oyunları sınıfta paylaşabileceği bir arkadaşla buluşma ayarlamayı düşünün.",
-    "Durum birkaç gün daha sürerse sınıf öğretmeni ya da okul psikolojik danışmanıyla teneffüs gözlemi için görüşün.",
+    "Akşam sakin bir anda, yargılamadan teneffüslerin nasıl geçtiğini merakla sorabilirsiniz; 'Pamuk'a anlattığını duydum' demek yerine kendi sözleriyle anlatmasına alan açabilirsiniz.",
+    "Sevdiği oyunları bir sınıf arkadaşıyla oynayabileceği bir buluşma ayarlamayı deneyebilirsiniz.",
+    "Bu his birkaç gün daha sürerse sınıf öğretmeniyle teneffüslerin nasıl geçtiğini konuşabilirsiniz.",
   ],
 };

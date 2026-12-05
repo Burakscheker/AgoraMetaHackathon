@@ -55,17 +55,22 @@ export const AnalysisSchema = z.object({
     .array(
       z.object({
         level: z.enum(CONCERN_LEVELS),
-        reason: z.string().describe("Yetişkin için kısa Türkçe açıklama"),
+        reason: z
+          .string()
+          .describe("Olasılık diliyle kısa Türkçe açıklama; en az bir başka olası açıklamayı da an"),
         evidenceQuote: z
           .string()
           .describe("Çocuğun mesajından kelimesi kelimesine alıntı"),
       }),
     )
-    .describe("Dikkat gerektiren sinyaller; yoksa boş dizi"),
-  summary: z.string().describe("2-3 cümlelik Türkçe oturum özeti"),
+    .describe("Fark edilen, kesinlik taşımayan sinyaller; yoksa boş dizi"),
+  summary: z.string().describe("2-3 cümlelik, gözlem diliyle yazılmış Türkçe oturum özeti; hüküm içermez"),
+  openQuestions: z
+    .array(z.string())
+    .describe("Yetişkinin kendine ya da çocuğa sorabileceği 2-3 açık uçlu, merak eden soru"),
   suggestionsForAdult: z
     .array(z.string())
-    .describe("Yetişkine 2-3 somut, sıcak Türkçe öneri"),
+    .describe("Yetişkine 2-3 sıcak, davet eden Türkçe öneri"),
 });
 
 export type Analysis = z.infer<typeof AnalysisSchema>;
@@ -109,6 +114,7 @@ export function normalizeAnalysis(a: Analysis, childMessageCount: number): Analy
     wellbeingScore: Math.round(clamp(a.wellbeingScore, 0, 100)),
     themes: a.themes.filter((t) => t.name.trim()).slice(0, 6),
     concerns: a.concerns.filter((c) => c.reason.trim()).slice(0, 5),
+    openQuestions: a.openQuestions.filter((q) => q.trim()).slice(0, 4),
     suggestionsForAdult: a.suggestionsForAdult.filter((s) => s.trim()).slice(0, 4),
   };
 }
