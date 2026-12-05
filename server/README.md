@@ -7,6 +7,7 @@ Mobil uygulamanın skor motorunu ve model çağrılarını çalıştıran Next.j
 | Uç nokta | Ne yapar |
 |---|---|
 | `POST /api/meal-estimate` | Öğün fotoğrafından yiyecekleri, porsiyonları ve besin değerlerini çıkarır. Model yalnızca yiyeceği ve porsiyonu tanır. Değerler `lib/foods/data.ts` tablosundan gelir. |
+| `POST /api/meal-text` | Yazılan öğünden ("öğlen mercimek çorbası ve 2 dilim ekmek") aynı yiyecek tablosuyla yiyecekleri, porsiyonları ve besin değerlerini çıkarır. Yanıtı `meal-estimate` ile aynıdır. |
 | `POST /api/log-parse` | Serbest metin günlük notundan uyku, adım, egzersiz, su, sigara, nargile ve alkol bilgisini çıkarır. Eksik ya da mantıksız değerler için soru döndürür. |
 | `GET /api/health` | Durum kontrolü. Oturum istemez. |
 

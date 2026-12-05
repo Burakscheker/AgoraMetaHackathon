@@ -9,6 +9,12 @@ import type { DocumentSnapshot, Timestamp } from 'firebase/firestore';
  *   users/{uid}/events/{auto}        ActivityDoc    private, append-only (XP and badges)
  *   users/{uid}/settings/health      HealthSetupDoc private: the health-score survey and targets
  *   users/{uid}/days/{yyyy-mm-dd}    DayDoc         private: one closed day of the health score
+ *   users/{uid}/logs/{yyyy-mm-dd}    DayLogDoc      private: what the chat added today, until the day closes
+ *   users/{uid}/workouts/{auto}      WorkoutDoc     private
+ *   users/{uid}/weights/{yyyy-mm-dd} WeightDoc      private
+ *   users/{uid}/friends/{friendUid}  FriendDoc      private: people you follow on the Friends tab
+ *   users/{uid}/groups/{groupId}     GroupMembershipDoc private: groups joined with a code
+ *   users/{uid}/settings/prefs       PrefsDoc       private
  *   posts/{auto}                     PostDoc        public to signed-in users
  *   posts/{id}/likes/{uid}           LikeDoc
  *
@@ -31,6 +37,10 @@ export interface UserProfile {
   healthScore?: number;
   /** The last day closed into healthScore, yyyy-mm-dd. */
   scoreDate?: string;
+  /** How much the last close moved healthScore; friends see it as "dünden +3". */
+  scoreDelta?: number;
+  /** Closed days in a row as of scoreDate; friends see it. */
+  streak?: number;
   badges: string[];
   /** 'ece' when the account was filled with the demo persona. */
   persona: 'ece' | null;
@@ -123,6 +133,29 @@ export interface HealthSetupDoc {
   targets: Targets;
   tobaccoBaselinePerDay: number;
   startScore: number;
+  /**
+   * Follow-up questions already answered ('tobacco' and the SURVEY_ITEMS). Absent on accounts that
+   * filled the whole survey at once; the four-question start leaves it empty (services/survey.ts).
+   */
+  answered?: string[];
+  updatedAt: Timestamp;
+}
+
+/** What one free-text note says, as read by the server (/api/log-parse). */
+export interface LogEntry {
+  sleep?: { hours: number; bedtime?: number };
+  steps?: number;
+  exerciseMinutes?: number;
+  waterMl?: number;
+  cigarettes?: number;
+  hookahSessions?: number;
+  alcoholDrinks?: number;
+}
+
+/** Today's notes from the chat, summed until the day is closed (data/daylog.ts). */
+export interface DayLogDoc {
+  date: string;
+  entry: LogEntry;
   updatedAt: Timestamp;
 }
 
@@ -155,7 +188,45 @@ export type ActivityType =
   | 'post_created'
   | 'post_liked'
   | 'survey_done'
-  | 'checkin_done';
+  | 'checkin_done'
+  | 'workout_logged';
+
+export type WorkoutType = 'kosu' | 'yuruyus' | 'fitness' | 'bisiklet' | 'yuzme' | 'diger';
+export type Intensity = 'light' | 'moderate' | 'high';
+
+export interface WorkoutDoc {
+  type: WorkoutType;
+  minutes: number;
+  intensity: Intensity;
+  /** The day it happened, yyyy-mm-dd. */
+  date: string;
+  /** Estimated energy: MET × body weight × hours (data/workouts.ts). */
+  kcal: number;
+  createdAt: Timestamp;
+}
+
+export interface WeightDoc {
+  /** yyyy-mm-dd, also the document id: one weight per day. */
+  date: string;
+  kg: number;
+  createdAt: Timestamp;
+}
+
+export interface FriendDoc {
+  addedAt: Timestamp;
+}
+
+export interface GroupMembershipDoc {
+  groupId: string;
+  joinedAt: Timestamp;
+}
+
+export interface PrefsDoc {
+  /** Evening reminder at 21:00. Saved only: the app does not send notifications yet. */
+  eveningReminder: boolean;
+  /** Tell me when a friend congratulates me. Saved only, as above. */
+  cheers: boolean;
+}
 
 export interface ActivityDoc {
   type: ActivityType;

@@ -12,6 +12,8 @@ export interface PickedImage {
   uri: string;
   base64: string;
   bytes: number;
+  /** A 160px-wide data URI (a few KB) for lists. Saved meals keep this, so a month of meals stays a small read. */
+  thumb: string;
 }
 
 const MAX_BYTES = 300_000;
@@ -34,16 +36,23 @@ export async function pickImage(source: 'camera' | 'library'): Promise<PickedIma
   return compress(result.assets[0].uri);
 }
 
-/** Resizes to a JPEG and steps the size down until it fits under MAX_BYTES. */
+async function jpeg(uri: string, width: number, quality: number): Promise<string> {
+  const context = ImageManipulator.manipulate(uri);
+  context.resize({ width });
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ compress: quality, format: SaveFormat.JPEG, base64: true });
+  return saved.base64 ?? '';
+}
+
+/** Resizes to a JPEG and steps the size down until it fits under MAX_BYTES; also makes the list thumbnail. */
 export async function compress(uri: string): Promise<PickedImage> {
   for (const step of STEPS) {
-    const context = ImageManipulator.manipulate(uri);
-    context.resize({ width: step.width });
-    const image = await context.renderAsync();
-    const saved = await image.saveAsync({ compress: step.quality, format: SaveFormat.JPEG, base64: true });
-    const base64 = saved.base64 ?? '';
+    const base64 = await jpeg(uri, step.width, step.quality);
     const bytes = Math.ceil((base64.length * 3) / 4);
-    if (base64 && bytes <= MAX_BYTES) return { uri: `data:image/jpeg;base64,${base64}`, base64, bytes };
+    if (base64 && bytes <= MAX_BYTES) {
+      const thumb = await jpeg(uri, 160, 0.5);
+      return { uri: `data:image/jpeg;base64,${base64}`, base64, bytes, thumb: `data:image/jpeg;base64,${thumb}` };
+    }
   }
   throw new Error('Fotoğraf küçültüldükten sonra bile çok büyük. Başka bir fotoğraf dene.');
 }

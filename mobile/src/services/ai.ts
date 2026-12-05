@@ -14,8 +14,26 @@ export interface MealPhoto {
   mimeType: 'image/jpeg';
 }
 
+/**
+ * One food of an estimate. The server adds the food id, the portion and full nutrition to each
+ * item (server/lib/foods/meal.ts), which lets the app rescale a portion (services/portions.ts).
+ */
+export type EstimatedItem = MealItem &
+  Partial<{
+    foodId: string;
+    amount: number;
+    unit: string;
+    grams: number;
+    confidence: 'low' | 'medium' | 'high';
+    freeSugar: number;
+    satFat: number;
+    fiber: number;
+    salt: number;
+    fruitVegPortions: number;
+  }>;
+
 export interface MealEstimate {
-  items: MealItem[];
+  items: EstimatedItem[];
   totalKcal: number;
   confidence: 'low' | 'medium' | 'high';
   /** Model id, or "mock". */
@@ -56,5 +74,11 @@ async function mockEstimate(photo: MealPhoto): Promise<MealEstimate> {
 
 export const estimateMeal = (photo: MealPhoto): Promise<MealEstimate> =>
   SERVER_URL ? apiPost<MealEstimate>('/meal-estimate', { image: photo.base64, mimeType: photo.mimeType }) : mockEstimate(photo);
+
+/**
+ * A typed meal ("öğlen mercimek çorbası ve 2 dilim ekmek") → the same estimate, from server/app/api/meal-text.
+ * There is no offline sample here, unlike photos: foods unrelated to what was typed would read as an answer.
+ */
+export const estimateMealText = (text: string): Promise<MealEstimate> => apiPost<MealEstimate>('/meal-text', { text });
 
 export const aiMode: 'remote' | 'mock' = SERVER_URL ? 'remote' : 'mock';

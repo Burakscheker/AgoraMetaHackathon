@@ -1,9 +1,11 @@
 import { collection, doc, getDoc, getDocs, limitToLast, onSnapshot, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
 
 import { isoDate } from '@/data/nights';
+import { workoutMinutesOn } from '@/data/workouts';
+import { currentStreak, daysAgo } from '@/lib/dates';
 import { withId } from '@/data/types';
 import type { Subscribe } from '@/data/useLive';
-import type { BodyInput, DayDoc, WithId, DayInput, HealthSetupDoc, MealDoc, NightDoc, SurveyAnswers, Targets, TobaccoInput } from '@/data/types';
+import type { BodyInput, DayDoc, WithId, DayInput, HealthSetupDoc, LogEntry, MealDoc, NightDoc, SurveyAnswers, Targets, TobaccoInput } from '@/data/types';
 import { db } from '@/lib/firebase';
 
 import { apiPost } from './api';
@@ -32,16 +34,8 @@ export async function startHealthScore(uid: string, input: { body: BodyInput; to
   return res.score;
 }
 
-/** What one free-text daily note says, as read by the server (/api/log-parse). */
-export interface LogEntry {
-  sleep?: { hours: number; bedtime?: number };
-  steps?: number;
-  exerciseMinutes?: number;
-  waterMl?: number;
-  cigarettes?: number;
-  hookahSessions?: number;
-  alcoholDrinks?: number;
-}
+/** What one free-text daily note says, as read by the server (/api/log-parse). Defined in data/types.ts. */
+export type { LogEntry } from '@/data/types';
 
 export function parseDayNote(text: string, tracksTobacco: boolean) {
   return apiPost<{ entry: LogEntry; questions: string[] }>('/log-parse', { text, tracksTobacco });
@@ -107,13 +101,20 @@ async function weeklyDrinks(uid: string, today: number | undefined): Promise<num
   return before + (today ?? 0);
 }
 
-/** Puts the note, today's meals and last night together into the day the engine scores. */
+/** Puts the note, today's meals, today's workouts and last night together into the day the engine scores. */
 export async function buildDayInput(uid: string, entry: LogEntry): Promise<DayInput> {
-  const [nutrition, sleep, drinks] = await Promise.all([todaysNutrition(uid), lastNight(uid, entry), weeklyDrinks(uid, entry.alcoholDrinks)]);
+  const [nutrition, sleep, drinks, workoutMinutes] = await Promise.all([
+    todaysNutrition(uid),
+    lastNight(uid, entry),
+    weeklyDrinks(uid, entry.alcoholDrinks),
+    workoutMinutesOn(uid, todayId()),
+  ]);
   const day: DayInput = {};
   if (nutrition) day.nutrition = nutrition;
   if (sleep) day.sleep = sleep;
-  if (entry.steps !== undefined || entry.exerciseMinutes !== undefined) day.activity = { steps: entry.steps, exerciseMinutes: entry.exerciseMinutes };
+  // Workouts from the Workout tab add to exercise the note mentions.
+  const exerciseMinutes = entry.exerciseMinutes !== undefined || workoutMinutes > 0 ? (entry.exerciseMinutes ?? 0) + workoutMinutes : undefined;
+  if (entry.steps !== undefined || exerciseMinutes !== undefined) day.activity = { steps: entry.steps, exerciseMinutes };
   if (entry.cigarettes !== undefined || entry.hookahSessions !== undefined) day.tobacco = { cigarettes: entry.cigarettes ?? 0, hookahSessions: entry.hookahSessions ?? 0 };
   if (entry.waterMl !== undefined) day.waterMl = entry.waterMl;
   if (drinks !== undefined) day.alcohol = { drinksLast7Days: drinks };
@@ -125,13 +126,23 @@ export interface ClosedDay {
   scoreBefore: number;
   scoreAfter: number;
   items: Record<string, number | null>;
+  /** Closed days in a row including today. */
+  streak?: number;
+}
+
+/** Closed days in a row ending today (or yesterday while today is open). */
+export async function closedStreak(uid: string, includeToday = false): Promise<number> {
+  const snap = await getDocs(query(collection(db, 'users', uid, 'days'), where('date', '>=', daysAgo(90))));
+  const dates = snap.docs.map((d) => (d.data() as DayDoc).date);
+  if (includeToday) dates.push(todayId());
+  return currentStreak(dates, todayId());
 }
 
 /** Closes today: the server scores the day and moves the health score a step towards it. One close per day. */
 export async function closeDay(uid: string, setup: HealthSetupDoc, currentScore: number, entry: LogEntry): Promise<ClosedDay> {
   const date = todayId();
   if (await getDay(uid, date)) throw new Error('Bugün zaten kapatıldı. Yarın tekrar gel.');
-  const input = await buildDayInput(uid, entry);
+  const [input, streak] = await Promise.all([buildDayInput(uid, entry), closedStreak(uid, true)]);
   const res = await apiPost<{ dayScore: number; score: number; items: Record<string, number | null> }>('/score/day', {
     currentScore,
     body: setup.body,
@@ -149,9 +160,10 @@ export async function closeDay(uid: string, setup: HealthSetupDoc, currentScore:
     scoreAfter: res.score,
     createdAt: serverTimestamp(),
   });
-  batch.update(doc(db, 'users', uid), { healthScore: res.score, scoreDate: date });
+  // scoreDelta and streak are public so friends can see "dünden +3" and the streak.
+  batch.update(doc(db, 'users', uid), { healthScore: res.score, scoreDate: date, scoreDelta: Math.round((res.score - currentScore) * 10) / 10, streak });
   await batch.commit();
-  return { dayScore: res.dayScore, scoreBefore: currentScore, scoreAfter: res.score, items: res.items };
+  return { dayScore: res.dayScore, scoreBefore: currentScore, scoreAfter: res.score, items: res.items, streak };
 }
 
 /** Demo helper: undo today's close so the check-in can be shown again. */

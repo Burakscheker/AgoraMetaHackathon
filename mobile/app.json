@@ -39,6 +39,14 @@
           "photosPermission": "HealthOps uses your photos to estimate a meal's calories and to attach them to posts.",
           "cameraPermission": "HealthOps uses the camera to photograph a meal and estimate its calories."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kamera, öğün fotoğrafı çekmek ve kurum grubunun QR kodunu okumak için kullanılır.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {
