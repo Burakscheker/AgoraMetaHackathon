@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HealthOps Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* VOICE sade, editoryal, laboratuvar defteri; merakli ama sakin
+   IDEA bir deney kaydi: gunlerden olusan nokta bulutu, icinden gecen tek bir soru egrisi
+   PICTURE hero'da 30 gece + populasyon noktalari, egri uzerindeki halkalar numarali ajan adimlarina ince cizgiyle bagli
+   COLOUR kirik beyaz zemin, murekkep siyahi, gri noktalar, tek vurgu koyu kirmizi; gradyan ve golge yok
+   TYPE Inter Tight 400 buyuk + Inter, adim etiketleri IBM Plex Mono
+   LAYOUT masaustu: baslik | bulut | adimlar; telefonda baslik, bulut, adim listesi */
+:root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;--bg:#ffffff;--ink:#141414;--mute:#141414a0;--faint:#14141433;--line:#1414141f;--card:#ffffff;--acc:#a3283a;--now:#b4aea4;--rose:#141414;--soft:#f5f5f3}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.01em;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:400;letter-spacing:-.035em;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,4.2vw,50px)}
+h3{font-size:21px;letter-spacing:-.02em}
+p{margin:0}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+.mono{font:500 12px/1.3 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.mono b{color:var(--acc);font-weight:500;margin-right:8px}
+.band{padding-block:clamp(44px,6vw,96px);padding-inline:max(5vw,16px)}
+.rule{border-top:1px solid var(--line)}
+.wrap{max-width:1280px;margin:0 auto}
+.lead{color:var(--mute);font-size:17px;max-width:56ch}
+.ul{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;font-size:15px;white-space:nowrap}
+.two .g{color:var(--mute)}
+.funnel{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr) minmax(0,.8fr);gap:16px;align-items:stretch}
+.funnel .col{display:grid;align-content:space-around;gap:20px}
+.funnel h3{font-size:19px;margin-bottom:6px}
+.funnel .fig{height:clamp(260px,30vw,380px)}
+.rank{display:grid;gap:0}
+.rank div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.5em;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.rank i{display:block;height:6px;background:var(--now)}
+.rank div:first-child i{background:var(--acc)}
+.rank div:first-child span:first-child{font-weight:500}
+.rank b{text-align:right;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rows{display:grid}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.row svg{width:40px;height:14px}
+.row h3{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.row h3 small{font-size:12px;color:var(--acc);letter-spacing:0}
+.row p{font-size:14px;color:var(--mute)}
+.row.no{opacity:.55}
+.dots{display:block;width:100%;height:90px;margin-top:48px}
+.foot{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,.6fr));gap:24px;font-size:14px}
+.foot a{display:block;color:var(--mute);text-decoration:none;margin-top:6px}.foot a:hover{color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 24px;border-radius:999px;background:var(--ink);color:var(--bg);border:0;text-decoration:none;font-weight:500;cursor:pointer}
+.pill:hover{opacity:.85}
+.pill:focus-visible,.ghost:focus-visible,.chip:focus-visible,.day:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.ghost{text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+.ghost:hover{border-color:var(--ink)}
+.ghost[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font:500 19px "Inter Tight",sans-serif;letter-spacing:-.02em;text-decoration:none}
+.links{display:flex;gap:clamp(12px,2.4vw,32px);flex-wrap:wrap;font-size:15px;color:var(--mute)}
+.links a{text-decoration:none}.links a:hover{color:var(--ink)}
+.hero{min-height:min(calc(100svh - 70px),820px);display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr) minmax(0,.8fr);gap:24px;align-items:center;position:relative}
+.hero .txt{display:grid;gap:22px;align-content:center}
+.hero h1{font-size:clamp(42px,4.5vw,66px)}
+.hvfig{position:relative;height:clamp(420px,46vw,640px)}
+.hvfig>svg,#lead{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#lead{pointer-events:none}
+.legend{position:absolute;left:0;right:0;bottom:-8px;display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.steps{display:grid;gap:clamp(16px,2.4vw,30px);align-content:center;position:relative}
+.steps .v{font-size:16px;margin-top:4px}
+.steps .big{font:400 clamp(44px,5vw,68px)/1 "Inter Tight",sans-serif;letter-spacing:-.04em;margin-top:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.steps .sub{font-size:14px;color:var(--mute);margin-top:6px}
+.scale{position:relative;height:16px;border-bottom:1px solid var(--line);margin-top:10px}
+.scale i{position:absolute;bottom:0;width:2px;height:16px;background:var(--acc)}
+.small{font-size:14px;color:var(--mute)}
+.sec-h{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 48px;align-items:end;margin-bottom:40px}
+.sec-h .mono{grid-column:1/-1}
+.panel{border:1px solid var(--line);border-radius:6px;padding:clamp(18px,2.4vw,28px)}
+.step{display:flex;gap:12px;align-items:baseline;margin-bottom:14px}
+.step i{font:500 12px "IBM Plex Mono",monospace;font-style:normal;color:var(--acc);letter-spacing:.1em}
+.grid2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px}
+.persona{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+.avatar{width:44px;height:44px;border-radius:50%;border:1px solid var(--ink);display:grid;place-items:center;font:400 18px "Inter Tight",sans-serif;flex:none}
+.spark{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.2em;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.spark svg{width:100%;height:30px;display:block}
+.spark b{text-align:right;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ask{display:flex;gap:8px;margin:10px 0 12px}
+.ask input{flex:1;min-height:46px;border-radius:999px;border:1px solid var(--line);background:transparent;padding:0 18px;font-size:16px}
+.ask input:focus{outline:2px solid var(--acc);outline-offset:1px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.chip{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+.chip:hover{border-color:var(--ink)}
+.lever{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
+.lever label{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.lever output{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lever .was{color:var(--mute);font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,var(--ink) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,var(--ink) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-8px;border-radius:50%;background:var(--bg);border:1.5px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--bg);border:1.5px solid var(--ink)}
+input[type=range]:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.trace{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;line-height:1.5;display:grid;gap:6px}
+.trace div{display:grid;grid-template-columns:9em minmax(0,1fr);gap:8px}
+.trace span:first-child{font:500 11px/1.9 "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--acc)}
+.cmp-top{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.year{font:400 clamp(44px,6vw,68px) "Inter Tight",sans-serif;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.twins{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.twin h3{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:18px}
+.twin h3::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.fig{position:relative;height:clamp(220px,26vw,300px)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{font-size:12px;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:0 20px;margin-top:18px}
+.res div{padding:12px 0;border-top:1px solid var(--line)}
+.res b{display:block;font:400 clamp(22px,2.4vw,28px) "Inter Tight",sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.res span{font-size:13px;color:var(--mute)}
+.days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;align-items:end;height:140px;margin:22px 0 8px;border-bottom:1px solid var(--line)}
+.day{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;border:0;background:none;padding:0;cursor:pointer}
+.day i{display:block;width:6px;border-radius:3px;background:var(--now);position:relative}
+.day i::before{content:"";position:absolute;top:-5px;left:-2px;width:10px;height:10px;border-radius:50%;background:inherit}
+.day.bad i{background:var(--rose)}.day.good i{background:var(--acc)}
+.day[aria-pressed=true] i::after{content:"";position:absolute;top:-10px;left:-7px;width:20px;height:20px;border-radius:50%;border:1px solid var(--ink)}
+.day small{font-size:11px;color:var(--mute);padding-bottom:4px}
+.rc{display:grid;gap:14px;align-content:start}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px}
+.bar .t{position:relative;height:10px;border-bottom:1px solid var(--line)}
+.bar .t i{position:absolute;top:3px;height:4px;left:0;background:var(--rose)}
+.bar .t em{position:absolute;top:0;height:10px;background:color-mix(in srgb,var(--acc) 25%,transparent);border:1px solid var(--acc)}
+.bar b{text-align:right;white-space:nowrap;font-weight:500;font-variant-numeric:tabular-nums}
+.share{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,4vw,64px);align-items:center}
+.story{aspect-ratio:9/16;border-radius:10px;padding:26px 22px;border:1px solid var(--ink);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;position:relative}
+.story svg.cl{position:absolute;right:-30px;top:70px;width:260px;height:260px;opacity:.9}
+.story>*{position:relative}
+.story .yr{font:400 60px/1 "Inter Tight",sans-serif;letter-spacing:-.04em}
+.story .lv{font:400 30px/1.05 "Inter Tight",sans-serif;letter-spacing:-.03em}
+.story .meter{display:flex;gap:5px;margin:10px 0 4px}.story .meter i{flex:1;height:3px;background:var(--line)}.story .meter i.on{background:var(--acc)}
+.story ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:13px;color:var(--mute)}
+.story li b{display:block;font:500 20px "Inter Tight",sans-serif;letter-spacing:-.02em;color:var(--ink)}
+.story .fn{font-size:11px;color:var(--mute)}
+.exp{max-width:400px;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;margin:12px 0 18px}
+.exp i{aspect-ratio:1;border-radius:50%;border:1px solid var(--faint)}
+.exp i.on{background:var(--ink);border-color:var(--ink)}
+.badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:0 16px}
+.badge{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.25}
+.badge svg{flex:none;width:26px;height:26px}
+.badge.off{opacity:.45}
+.badge.pop{animation:pop .6s}
+@keyframes pop{50%{opacity:.4}}
+.route{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;position:relative;margin-top:8px;border-top:2px solid var(--acc);padding-top:26px}
+.route::after{content:"";position:absolute;right:-4px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 25%,transparent)}
+.st{position:relative;padding-right:14px;display:grid;gap:8px;align-content:start}
+.st .dot{width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--ink);display:grid;place-items:center}
+.st .dot::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.st.code .dot::after{background:var(--acc);width:10px;height:10px}
+.st h3{font-size:18px}
+.st p{font-size:14px;color:var(--mute)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.cols3>div{border-top:1px solid var(--ink);padding-top:16px}
+.math{font:14px/1.8 "IBM Plex Mono",ui-monospace,monospace;border-left:2px solid var(--acc);padding:6px 0 6px 16px;overflow-x:auto;white-space:nowrap}
+.cta{display:grid;gap:22px;justify-items:start}
+footer{border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;transition:transform .35s;z-index:9;visibility:hidden}
+.toast.on{transform:translate(-50%,0);visibility:visible}
+@media(max-width:1100px){.hero{grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr)}.hero .txt{grid-column:1/-1;max-width:720px}}
+@media(max-width:900px){.grid2,.share,.sec-h,.funnel{grid-template-columns:minmax(0,1fr)}.funnel .fig{height:220px;order:2}.funnel .col:last-child{order:3}.foot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.route{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:28px}.share{justify-items:center}.share>div:last-child{justify-self:stretch}}
+@media(max-width:720px){.links{display:none}.hero{grid-template-columns:minmax(0,1fr)}#lead{display:none}.hvfig{height:340px;margin-bottom:28px}.steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.steps>div:last-child{grid-column:1/-1}.twins,.cols3{grid-template-columns:minmax(0,1fr)}.days{height:110px}}
+@media(max-width:480px){.rank div{grid-template-columns:minmax(0,1fr) 5em}.rank i{grid-column:1/-1;order:3}.route{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar{grid-template-columns:5.5em minmax(0,1fr) 6.5em}.spark{grid-template-columns:6.5em minmax(0,1fr) 4.8em}.trace div{grid-template-columns:minmax(0,1fr)}.days{gap:3px}.story{width:min(100%,320px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+#lab{min-height:100vh}
+.ltop{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px max(3vw,16px);background:#fff;border-bottom:1px solid var(--line)}
+.ltop .who{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mute)}
+.labg{display:grid;grid-template-columns:300px minmax(0,1fr);gap:0;min-height:calc(100vh - 60px)}
+.ctl{border-right:1px solid var(--line);padding:20px max(2vw,16px) 40px;display:grid;gap:4px;align-content:start;position:sticky;top:61px;max-height:calc(100vh - 61px);overflow:auto}
+.ctl h4{margin:18px 0 2px;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.ctl h4:first-child{margin-top:0}
+.cv{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
+.cv label{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.cv output{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cv .cur{font-size:12px;color:var(--mute)}
+.cv input[type=range]{height:24px}
+.lmain{padding:22px max(3vw,16px) 60px;display:grid;gap:18px;align-content:start}
+.lh{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.lh h1{font-size:clamp(30px,3.4vw,44px)}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.kp div{padding:14px 16px 14px 0}
+.kp span{display:block;font-size:13px;color:var(--mute)}
+.kp b{display:block;font:400 clamp(24px,2.4vw,32px)/1.1 "Inter Tight",sans-serif;letter-spacing:-.03em;margin:4px 0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kp em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+.kp em.up{color:var(--acc)}
+.pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.pn{border:1px solid var(--line);border-radius:6px;padding:16px 18px 14px;display:grid;gap:8px;align-content:start}
+.pn.wide{grid-column:1/-1}
+.ph{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.ph h3{font-size:19px}
+.tag{font:500 11px "IBM Plex Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.tag b{color:var(--acc);font-weight:500}
+.pn .find{font-size:15px}
+.cf{position:relative;height:250px}
+.cf svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cf text{font-size:11.5px;fill:var(--mute);paint-order:stroke;stroke:#fff;stroke-width:4px}
+.cf text.k{fill:var(--ink)}
+.cf text.r{fill:var(--acc)}
+.lg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
+.lg i{display:inline-block;width:16px;height:2px;vertical-align:middle;margin-right:6px;background:var(--now)}
+.lg i.r{background:var(--acc)}.lg i.d{background:none;border-top:1.5px dashed var(--ink)}
+.mini{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.mini .cf{height:110px}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:0 18px}
+.stat div{border-top:1px solid var(--line);padding:8px 0}
+.stat b{display:block;font:400 22px "Inter Tight",sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.stat span{font-size:12.5px;color:var(--mute)}
+.src{width:100%;border-collapse:collapse;font-size:13.5px}
+.src th{text-align:left;font-weight:500;padding:8px 10px 8px 0;border-bottom:1px solid var(--ink)}
+.src td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.src td:nth-child(2){font-family:"IBM Plex Mono",monospace;font-size:12px}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:1000px){.pg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.labg{grid-template-columns:minmax(0,1fr)}.ctl{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}}
+@media(max-width:600px){.src thead{display:none}.src tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.src td{border:0;padding:2px 0}.mini{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="site">
+<nav>
+  <a class="logo" href="#top" aria-label="HealthOps">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor"/><circle cx="11" cy="11" r="3" fill="var(--acc)"/></svg>HealthOps</a>
+  <div class="links"><a href="#demo">Demo</a><a href="#nasil">How it works</a><a href="#bilim">Science</a><a href="#guven">Safety</a><a href="#lab">Lab</a></div>
+  <a class="ghost" href="#lab">Open lab ↗</a>
+</nav>
+
+<header class="band hero" id="top">
+  <div class="txt">
+    <h1>Simulate before you change.</h1>
+    <p class="lead">HealthOps tests a habit question against your own sleep and day data. An orchestrator hands it to specialist agents, code runs the simulation, and the answer comes back as an honest range, not a single number.</p>
+    <div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap"><a class="pill" href="#lab">Open the lab ↗</a><a class="ul" href="#demo">Try the quick demo ↗</a></div>
+    <p class="small">Habits only. No drugs, no diagnosis. This demo runs on a synthetic persona.</p>
+  </div>
+  <div class="hvfig" id="hvfig"><svg id="art" aria-label="Dot cloud of Ece's 30 nights and population days, with the question curve running through it"></svg>
+   <div class="legend"><span><svg width="8" height="8"><circle cx="4" cy="4" r="2" fill="var(--faint)"/></svg>a day</span><span><svg width="18" height="8"><circle cx="4" cy="4" r="3" fill="var(--acc)"/><circle cx="13" cy="4" r="3" fill="var(--rose)"/></svg>Ece's good, bad night</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="none" stroke="var(--ink)"/></svg>experiment day</span></div></div>
+  <div class="steps" id="steps"></div>
+  <svg id="lead" aria-hidden="true"></svg>
+</header>
+
+<section class="band rule" id="akis">
+ <div class="wrap">
+  <h2 class="two" style="max-width:20ch"><span class="g">Generic advice is the same for everyone.</span> Your nights are not.</h2>
+  <p class="lead" style="margin:18px 0 40px">HealthOps combines three sources into one personal model and gives you a range, not a promise.</p>
+  <div class="funnel">
+   <div class="col"><div><h3>Your nights</h3><p class="small">Sleep, caffeine, screen and bedtimes. A wearable export or a short daily log.</p></div><div><h3>Literature</h3><p class="small">A sourced prior for every effect. The evidence agent checks each quote verbatim.</p></div><div><h3>Your experiment</h3><p class="small">A two-week mini experiment narrows the cloud with your own data.</p></div></div>
+   <div class="fig"><svg id="fun" aria-hidden="true"></svg></div>
+   <div class="col"><div><h3>For you</h3><p class="small">Two futures side by side, a range, and one next step.</p></div><div><h3>For sharing</h3><p class="small">A Future me card: levels and ranges, not health promises.</p></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="demo">
+ <div class="wrap">
+  <div class="sec-h"><h2>What if you repeated today for 10 years?</h2><p class="lead">Four steps: load the data, ask "what if", compare two timelines, share your future self. For the full physiology, <a class="ul" href="#lab">open the lab ↗</a></p></div>
+  <div class="grid2">
+   <div class="panel">
+    <div class="step"><i>01</i><h3>Your data</h3></div>
+    <div class="persona"><div class="avatar">E</div><div><b>Ece, 26, product designer</b><p class="small">Last 30 nights · synthetic sample data</p></div></div>
+    <div id="sparks"></div>
+    <div class="step" style="margin-top:22px"><i>02</i><h3>What if?</h3></div>
+    <form class="ask" id="askf"><input id="ask" placeholder="e.g. What if I stop coffee at 14:00?" aria-label="What-if question"><button class="pill" style="padding:0 18px">Ask</button></form>
+    <div class="chips" id="chips"></div>
+    <div id="levers"></div>
+    <div class="lever"><label>Horizon</label><div class="seg" id="hz"></div></div>
+   </div>
+   <div class="panel">
+    <div class="step"><i>03</i><h3>Two futures</h3></div>
+    <div class="cmp-top"><div><p class="small">Projection reaches</p><div class="year" id="yr">2036</div></div><div class="seg" id="mt"></div></div>
+    <div class="twins">
+     <div class="twin" style="--c:var(--now)"><h3>Current you</h3><p class="small">If you repeat today as it is</p><div class="fig"><svg id="cNow"></svg></div></div>
+     <div class="twin" style="--c:var(--acc)"><h3>Changed you</h3><p class="small">If you keep the one change</p><div class="fig"><svg id="cNew"></svg></div></div>
+    </div>
+    <p class="small" style="margin-top:8px">Dark band: the middle 50% of outcomes. Light cloud: 80%. The cloud widens over time because the future is less certain than today.</p>
+    <div class="res" id="res"></div>
+    <div class="trace" id="trace" aria-live="polite"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band rule" id="gun">
+ <div class="wrap grid2">
+  <div>
+   <h2>Bad day? Reality check.</h2>
+   <p class="lead" style="margin-top:16px">The last 14 days. Black dots are under 6 hours of sleep, red ones over 7. Tap a bad day: HealthOps shows what would have changed if you had changed just one thing. Good days go on the card.</p>
+   <div class="days" id="days" role="group" aria-label="Last 14 days"></div>
+  </div>
+  <div class="panel rc" id="rc"></div>
+ </div>
+</section>
+
+<section class="band rule" id="paylas">
+ <div class="wrap share">
+  <div class="story" id="story"></div>
+  <div>
+   <div class="step"><i>04</i><h3>Future me card</h3></div>
+   <h2>Turn a good day into a story.</h2>
+   <p class="lead" style="margin:16px 0 20px">The card shows levels and ranges, not health promises. It updates as you change the scenario.</p>
+   <button class="pill" id="copy">Copy share text</button>
+   <h3 style="margin-top:36px">Two-week experiment</h3>
+   <p class="small" id="expl"></p>
+   <div class="exp" id="exp"></div>
+   <div class="badges" id="badges"></div>
+  </div>
+ </div>
+</section>
+
+<section class="band rule" id="nasil">
+ <div class="wrap">
+  <div class="sec-h"><h2>Agents talk, code computes.</h2><p class="lead">An orchestrator routes the question to specialist agents. The language model never makes up numbers: the simulation is deterministic Bayesian code. The model (Meta Muse Glimmer 30B) understands the question and explains the result.</p></div>
+  <div class="route" id="route"></div>
+ </div>
+</section>
+
+<section class="band rule" id="bilim">
+ <div class="wrap grid2">
+  <div><h2>Literature first, then you.</h2><p class="lead" style="margin-top:16px">Every effect starts from a literature prior, and your data updates it. The literature is down-weighted with a₀ = 0.3, so 30 nights of your own data get a real say. With little data the cloud stays wide; it narrows as data grows.</p></div>
+  <div class="panel">
+   <div class="math">β | data ~ N(μₙ, σₙ²)<br>1/σₙ² = a₀/σ₀² + 1/se²<br>μₙ = σₙ² · (a₀·μ₀/σ₀² + β̂/se²)</div>
+   <h3 style="margin:26px 0 4px">Which single change gains Ece the most sleep?</h3>
+   <p class="small" style="margin-bottom:12px">Extra sleep per night, posterior median</p>
+   <div class="rank" id="rank"></div>
+   <div class="res" id="post"></div>
+   <p class="small" style="margin-top:12px">β̂ and se are computed on this page by a real regression on the synthetic data. The priors are demo values; in the product the evidence agent brings them with a sourced quote.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band rule" id="guven">
+ <div class="wrap grid2">
+  <div><h2>Habits only. Ranges, not promises.</h2><p class="lead" style="margin:18px 0 24px">In health, false certainty is more dangerous than a wrong number. The safety agent politely declines any question about drugs, doses or diagnosis, and never states a claim without a source.</p>
+  <div style="display:flex;gap:24px;flex-wrap:wrap"><a class="ul" href="#demo">Try the simulation ↗</a><a class="ul" href="#bilim">Explore the model ↗</a></div></div>
+  <div class="rows" id="rows"></div>
+ </div>
+</section>
+
+<section class="band rule">
+ <div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 48px;align-items:center">
+  <h2 style="font-size:clamp(36px,4.6vw,58px)">Try it before you change it.</h2>
+  <div style="display:grid;gap:18px;justify-items:start"><p class="lead">Ask one question, see two futures, and narrow your own cloud with a two-week experiment.</p><div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap"><a class="pill" href="#demo">Run the simulation ↗</a><a class="ul" href="#lab">Open the lab ↗</a></div></div>
+ </div>
+ <svg class="dots wrap" id="dots" aria-hidden="true"></svg>
+</section>
+<footer class="band" style="padding-block:40px">
+ <div class="wrap foot">
+  <div><a class="logo" href="#top" style="color:var(--ink);margin:0"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor"/><circle cx="11" cy="11" r="3" fill="var(--acc)"/></svg>HealthOps</a><p class="small" style="margin-top:12px">Meta Hackathon 2026 · A2 Health and wellbeing</p></div>
+  <div><b style="font-weight:500">Product</b><a href="#demo">Demo</a><a href="#gun">Reality check</a><a href="#paylas">Future me</a></div>
+  <div><b style="font-weight:500">Technical</b><a href="#nasil">Agent architecture</a><a href="#bilim">Bayesian model</a><a href="#guven">Safety</a></div>
+  <div><b style="font-weight:500">Note</b><p class="small" style="margin-top:6px">Synthetic demo data. Not medical advice.</p></div>
+ </div>
+</footer>
+</div>
+<div id="lab" hidden>
+ <div class="ltop">
+  <a class="logo" href="#top"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor"/><circle cx="11" cy="11" r="3" fill="var(--acc)"/></svg>HealthOps <span style="color:var(--mute);font-weight:400">Lab</span></a>
+  <div class="who"><span class="avatar" style="width:30px;height:30px;font-size:14px">E</span>Ece, 26 · synthetic persona · 30 nights</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="ghost" href="#top">← Overview</a><button class="pill" id="runx" style="min-height:40px">Run 14-day experiment</button></div>
+ </div>
+ <div class="labg">
+  <aside class="ctl" id="ctl" aria-label="Lab controls"></aside>
+  <main class="lmain">
+   <div class="lh"><div><p class="tag" style="margin-bottom:8px">Two arms · current Ece vs changed Ece</p><h1 id="lfind">Simulate the change.</h1></div>
+    <div class="seg" id="lhz"></div></div>
+   <div class="kp" id="kpi"></div>
+   <div class="pg">
+    <section class="pn"><div class="ph"><h3>Caffeine in the body</h3><span class="tag"><b>PK</b> · 1-compartment oral</span></div><p class="find" id="f1"></p><div class="cf"><svg id="g1"></svg></div><div class="lg"><span><i></i>Current</span><span><i class="r"></i>Changed</span><span><i class="d"></i>Lights out</span></div></section>
+    <section class="pn"><div class="ph"><h3>Sleep pressure and body clock</h3><span class="tag"><b>Two-process</b> · Borbély</span></div><p class="find" id="f2"></p><div class="cf"><svg id="g2"></svg></div><div class="lg"><span><i></i>Current S, caffeine-adjusted</span><span><i class="r"></i>Changed S</span><span><i class="d"></i>Thresholds H and L (process C)</span></div></section>
+    <section class="pn"><div class="ph"><h3>Recovery over 14 days</h3><span class="tag"><b>Debt</b> · rolling sleep debt</span></div><p class="find" id="f3"></p><div class="cf" style="height:170px"><svg id="g3"></svg></div><div class="mini"><div><p class="note">Resting heart rate, bpm</p><div class="cf"><svg id="g3a"></svg></div></div><div><p class="note">HRV (RMSSD), ms</p><div class="cf"><svg id="g3b"></svg></div></div></div></section>
+    <section class="pn"><div class="ph"><h3>Focus and energy by hour</h3><span class="tag"><b>Three-process</b> · Åkerstedt</span></div><p class="find" id="f4"></p><div class="cf"><svg id="g4"></svg></div><div class="lg"><span><i></i>Current alertness</span><span><i class="r"></i>Changed alertness</span><span><i class="d"></i>Focus threshold</span></div></section>
+    <section class="pn wide"><div class="ph"><h3 id="oth">Outcome</h3><span class="tag" id="otag"></span></div><p class="find" id="f5"></p><div class="cf" style="height:280px"><svg id="g5"></svg></div><div class="stat" id="xst"></div></section>
+    <section class="pn wide"><div class="ph"><h3>Models and sources</h3><span class="tag">Every number above comes from these</span></div>
+     <div class="scroll"><table class="src"><thead><tr><th>Panel</th><th>Model and parameters</th><th>Source</th></tr></thead><tbody id="srcb"></tbody></table></div>
+     <p class="note">Model structures and parameters follow the published papers. Links marked "assumed" are demo calibrations whose direction comes from the literature but whose size is our estimate; in the product the evidence agent attaches a verbatim quote to each. Not medical advice.</p></section>
+   </div>
+  </main>
+ </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const sdv=a=>{const m=avg(a);return Math.sqrt(avg(a.map(x=>(x-m)**2)))};
+let seed=20261205;const R=()=>(seed=seed*16807%2147483647)/2147483647;
+const N=()=>{const u=R()||1e-9,v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const hm=h=>{h=((h%24)+24)%24;let H=Math.floor(h),M=Math.round((h-H)*60);if(M==60){H=(H+1)%24;M=0}return String(H).padStart(2,'0')+':'+String(M).padStart(2,'0')};
+const dur=h=>{const m=Math.round(h*60);return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+const fx=(x,d=1)=>x.toFixed(d);
+const sg=x=>(x>=0?'+':'−')+Math.abs(x);
+const pct=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
+
+/* sentetik persona: 30 gece */
+const D=[];
+for(let i=0;i<30;i++)D.push({c:clamp(17.2+N()*1.4,13,20),s:clamp(24.4+N()*.8,22,26.5),b:clamp(24.8+N()*.8,23,27),e1:N(),e2:N(),e3:N()});
+Object.assign(D[29],{c:19.3,s:25.8,b:26.3,e1:-.4});
+Object.assign(D[26],{c:13.5,s:22.6,b:24.6,e1:.5});
+Object.assign(D[22],{c:19,s:25.6,b:26,e1:-.6});
+const mbRaw=avg(D.map(d=>d.b));
+D.forEach(d=>{d.dev=Math.abs(d.b-mbRaw);d.sl=clamp(7.6-.16*(d.c-14)-.11*(d.s-22)-.25*d.dev+d.e1*.38,4.3,8.6);d.fo=clamp(1.1+.6*(d.sl-5)+d.e2*.35,.4,5.5);d.en=clamp(34+9*(d.sl-5)-7*d.dev+d.e3*5,10,95)});
+
+/* en kucuk kareler */
+function ols(X,y){const n=y.length,k=X[0].length+1,A=X.map(r=>[1,...r]);
+ const M=[...Array(k)].map((_,i)=>[...Array(k)].map((_,j)=>A.reduce((s,r)=>s+r[i]*r[j],0)));
+ const inv=M.map((r,i)=>[...r,...[...Array(k)].map((_,j)=>+(i==j))]);
+ for(let i=0;i<k;i++){const p=inv[i][i];for(let j=0;j<2*k;j++)inv[i][j]/=p;for(let r=0;r<k;r++)if(r!=i){const f=inv[r][i];for(let j=0;j<2*k;j++)inv[r][j]-=f*inv[i][j]}}
+ const I=inv.map(r=>r.slice(k));const xty=[...Array(k)].map((_,i)=>A.reduce((s,r,t)=>s+r[i]*y[t],0));
+ const b=I.map(r=>r.reduce((s,v,j)=>s+v*xty[j],0));const res=y.map((v,t)=>v-A[t].reduce((s,a,j)=>s+a*b[j],0));
+ const s2=res.reduce((s,r)=>s+r*r,0)/(n-k);return{b,se:I.map((r,i)=>Math.sqrt(s2*r[i]))}}
+const fS=ols(D.map(d=>[d.c,d.s,d.dev]),D.map(d=>d.sl));
+const fE=ols(D.map(d=>[d.sl,d.dev]),D.map(d=>d.en));
+const fF=ols(D.map(d=>[d.sl]),D.map(d=>d.fo));
+const A0=.3;
+const post=(mu,s0,bh,se)=>{const pp=A0/s0**2,pd=1/se**2,v=1/(pp+pd);return{m:v*(pp*mu+pd*bh),s:Math.sqrt(v),bh,se,mu,s0}};
+const P={c:post(-.10,.06,fS.b[1],fS.se[1]),s:post(-.07,.05,fS.b[2],fS.se[2]),d:post(-.2,.15,fS.b[3],fS.se[3]),Es:post(8,3,fE.b[1],fE.se[1]),Ed:post(-5,3,fE.b[2],fE.se[2]),F:post(.5,.2,fF.b[1],fF.se[1])};
+const base={c:avg(D.map(d=>d.c)),s:avg(D.map(d=>d.s)),sd:sdv(D.map(d=>d.b)),sl:avg(D.map(d=>d.sl)),fo:avg(D.map(d=>d.fo)),en:avg(D.map(d=>d.en))};
+
+/* adim 1: sparkline */
+const sp=[['Sleep',d=>d.sl,dur(base.sl).replace(' min','m').replace(' h ','h ')],['Last caffeine',d=>-d.c,hm(base.c)],['Screen off',d=>-d.s,hm(base.s)],['Focus',d=>d.fo,fx(base.fo)+' h'],['Energy',d=>d.en,Math.round(base.en)+'/100']];
+$('sparks').innerHTML=sp.map(([n,f,v])=>{const ys=D.map(f),lo=Math.min(...ys),hi=Math.max(...ys);const pts=ys.map((y,i)=>(i/29*100).toFixed(1)+','+(27-(y-lo)/(hi-lo||1)*24).toFixed(1)).join(' ');
+ return`<div class="spark"><span>${n}</span><svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="var(--ink)" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><b>${v}</b></div>`}).join('');
+
+/* adim 2: kaldiraclar */
+const S={c:14,s:23,r:base.sd,h:3650,m:'sl'};
+const LV=[['c','Last caffeine',12,21,.5,v=>hm(v),'now avg '+hm(base.c)],['s','Screen off',21,26,.25,v=>hm(v),'now avg '+hm(base.s)],['r','Bedtime spread',.2,1.4,.05,v=>'±'+Math.round(v*60)+' min','now ±'+Math.round(base.sd*60)+' min']];
+$('levers').innerHTML=LV.map(([k,n,a,b,st,f,w])=>`<div class="lever"><label for="lv-${k}"><span>${n} <span class="was">${w}</span></span><output id="o-${k}"></output></label><input type="range" id="lv-${k}" min="${a}" max="${b}" step="${st}"></div>`).join('');
+const HZ=[[14,'2 weeks'],[365,'1 year'],[3650,'10 years']],MT=[['sl','Sleep'],['fo','Focus'],['en','Energy']];
+$('hz').innerHTML=HZ.map(([d,n])=>`<button class="ghost" data-h="${d}">${n}</button>`).join('');
+$('mt').innerHTML=MT.map(([k,n])=>`<button class="ghost" data-m="${k}">${n}</button>`).join('');
+const CH=["Stop caffeine at 14:00?","Screens off at 23:00?","Same bedtime every night?","Repeat today for 10 years?"];
+$('chips').innerHTML=CH.map(c=>`<button class="chip" type="button">${c}</button>`).join('');
+
+function syncUI(){LV.forEach(([k,,a,b,,f])=>{const el=$('lv-'+k);el.value=S[k];el.style.setProperty('--p',((S[k]-a)/(b-a)*100)+'%');$('o-'+k).textContent=f(S[k])});
+ document.querySelectorAll('[data-h]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h==S.h));
+ document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==S.m))}
+
+/* simulasyon: posteriordan 400 ornek */
+let SIM=null,TR=[];
+function simulate(){
+ seed=777;const T=S.h,K=48,ts=[...Array(K)].map((_,i)=>i/(K-1)*T),M=400;
+ const dsl=[],ddv=[],cum=[],cumF=[],ss={sl:[],fo:[],en:[]};
+ const out={now:{sl:[],fo:[],en:[]},neu:{sl:[],fo:[],en:[]}};
+ const draws=[];
+ for(let m=0;m<M;m++){
+  const b=k=>P[k].m+P[k].s*N();const bc=b('c'),bs=b('s'),bd=b('d'),bEs=b('Es'),bEd=b('Ed'),bF=b('F');
+  const a=.65+.35*R(),z=N();const dv=.8*(S.r-base.sd);
+  const full=bc*(S.c-base.c)+bs*(S.s-base.s)+bd*dv;
+  draws.push({bEs,bEd,bF,a,z,full,dv});
+  ss.sl.push(full*a);ss.fo.push(bF*full*a);ss.en.push((bEs*full+bEd*dv)*a);
+  let cs=0,cf=0;for(let i=1;i<K;i++){const t=ts[i],w=ts[i]-ts[i-1],ad=clamp(a+z*.12*Math.sqrt(t/365),0,1.1)*(1-Math.exp(-t/5));cs+=full*ad*w;cf+=bF*full*ad*w*5/7}
+  cum.push(cs);cumF.push(cf)}
+ for(const tl of['now','neu'])for(const mk of['sl','fo','en']){const sc={sl:1,fo:.6,en:6}[mk];
+  out[tl][mk]=ts.map(t=>{const vals=draws.map(d=>{const ad=tl=='neu'?clamp(d.a+d.z*.12*Math.sqrt(t/365),0,1.1)*(1-Math.exp(-t/5)):0;
+   const ds=d.full*ad,v={sl:base.sl+ds,fo:base.fo+d.bF*ds,en:base.en+d.bEs*ds+d.bEd*d.dv*ad}[mk];return v+N()*sc*Math.sqrt(.12**2+.18**2*t/365)});
+   return[pct(vals,.1),pct(vals,.25),pct(vals,.5),pct(vals,.75),pct(vals,.9)]})}
+ SIM={ts,out,ss,cum,cumF};
+ const ch=[];if(Math.abs(S.c-base.c)>.2)ch.push('caffeine '+hm(base.c)+'→'+hm(S.c));if(Math.abs(S.s-base.s)>.2)ch.push('screen '+hm(base.s)+'→'+hm(S.s));if(Math.abs(S.r-base.sd)>.04)ch.push('spread ±'+Math.round(base.sd*60)+'→±'+Math.round(S.r*60)+' min');
+ TR=[['Intake',`{${ch.join(', ')||'no change'}, horizon: ${HZ.find(h=>h[0]==S.h)[1]}}`],
+  ['Data agent',`30 nights · caffeine β̂ = ${fx(fS.b[1],2)} ± ${fx(fS.se[1],2)} h/h`],
+  ['Evidence agent',`prior −0.10 ± 0.06 (demo) · a₀ = 0.3`],
+  ['Simulation',`posterior β = ${fx(P.c.m,2)} ± ${fx(P.c.s,2)} · 400 draws, code`],
+  ['Safety',`no drugs/diagnosis ✓ · range language ✓`]];
+}
+
+/* grafik */
+const yrNow=new Date().getFullYear();
+function xlab(t){return S.h==3650?String(yrNow+Math.round(t/365)):S.h==365?('month '+Math.round(t/30.4)):('day '+Math.round(t))}
+let prog=1;
+function draw(id,tl){const s=$(id);if(!SIM)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const L=34,Rm=8,Tp=10,B=24;const both=[...SIM.out.now[S.m],...SIM.out.neu[S.m]];let lo=Math.min(...both.map(q=>q[0])),hi=Math.max(...both.map(q=>q[4]));const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
+ const X=t=>L+t/S.h*(W-L-Rm),Y=v=>Tp+(1-(v-lo)/(hi-lo))*(H-Tp-B);const Q=SIM.out[tl][S.m],ts=SIM.ts;
+ const n=Math.max(2,Math.round(prog*(ts.length-1))+1),tt=ts.slice(0,n),qq=Q.slice(0,n);
+ const band=(a,b)=>tt.map((t,i)=>X(t).toFixed(1)+','+Y(qq[i][a]).toFixed(1)).join(' ')+' '+tt.map((t,i)=>X(t).toFixed(1)+','+Y(qq[i][b]).toFixed(1)).reverse().join(' ');
+ const col=tl=='now'?'var(--now)':'var(--acc)';
+ const step=(hi-lo)/3,dec=S.m=='en'?0:1;let g='';for(let i=0;i<=3;i++){const v=lo+pad+i*(hi-lo-2*pad)/3;g+=`<line x1="${L}" x2="${W-Rm}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${fx(v,dec)}</text>`}
+ const nt=W<360?3:5;for(let i=0;i<nt;i++){const t=i/(nt-1)*S.h;g+=`<text x="${X(t)}" y="${H-4}" text-anchor="${i==0?'start':i==nt-1?'end':'middle'}">${xlab(t)}</text>`}
+ const bl=Y(base[S.m]);
+ s.innerHTML=g+`<line x1="${L}" x2="${W-Rm}" y1="${bl}" y2="${bl}" stroke="var(--ink)" stroke-dasharray="3 4" opacity=".35"/><polygon points="${band(0,4)}" fill="${col}" opacity=".16"/><polygon points="${band(1,3)}" fill="${col}" opacity=".28"/><polyline points="${tt.map((t,i)=>X(t).toFixed(1)+','+Y(qq[i][2]).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.2"/><circle cx="${X(tt[n-1])}" cy="${Y(qq[n-1][2])}" r="4.5" fill="${col}" stroke="var(--card)" stroke-width="2"/>`}
+const drawAll=()=>{draw('cNow','now');draw('cNew','neu');$('yr').textContent=S.h==3650?yrNow+Math.round(prog*10):S.h==365?'month '+Math.round(prog*12):'day '+Math.round(prog*14)};
+const ro=new ResizeObserver(drawAll);ro.observe($('cNow'));ro.observe($('cNew'));
+const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let raf;function animate(){cancelAnimationFrame(raf);if(rm){prog=1;drawAll();return}const t0=performance.now();const f=t=>{prog=Math.min(1,(t-t0)/1600);drawAll();if(prog<1)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
+
+const rng=(a,u,d=0,k=1)=>{const lo=pct(a,.1)*k,hi=pct(a,.9)*k;return sg(+fx(lo,d).replace(',','.')).replace('.',',')+' ile '+sg(+fx(hi,d).replace(',','.')).replace('.',',')};
+function results(){const{ss,cum,cumF}=SIM;const hz=HZ.find(h=>h[0]==S.h)[1];
+ const lo=pct(cum,.1),hi=pct(cum,.9);
+ const tot=S.h>=365?`${Math.round(Math.max(0,lo)/24)}–${Math.round(Math.max(0,hi)/24)} days`:`${Math.round(Math.max(0,lo))}–${Math.round(Math.max(0,hi))} hours`;
+ $('res').innerHTML=[[`${Math.round(pct(ss.sl,.1)*60)} to ${Math.round(pct(ss.sl,.9)*60)} min`,'extra sleep per night'],[tot,'total extra sleep over '+hz],[`${Math.round(Math.max(0,pct(cumF,.1)))}–${Math.round(Math.max(0,pct(cumF,.9)))} h`,'extra focus hours (workdays)'],[`${sg(Math.round(pct(ss.en,.1)))} to ${sg(Math.round(pct(ss.en,.9)))}`,'energy score, out of 100']]
+  .map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+ $('trace').innerHTML='<b style="font-size:13px">Agent trace</b>'+TR.map(([a,b])=>`<div><span>${a}</span><span>${b}</span></div>`).join('')+'<p class="small" style="font-size:12px">Demo: the question is parsed by rules in the browser; in the product the intake agent runs on Muse Glimmer 30B.</p>';
+ story();heroSteps()}
+
+function run(anim=true){simulate();syncUI();results();anim?animate():(prog=1,drawAll())}
+
+/* rozetler */
+const BG=[['ilk','First simulation',0],['seri','7-night logging streak',1],['zaman','Time traveller: 10 years',1],['deney','Two-week experiment',0],['pay','First share',0]];
+function badges(){$('badges').innerHTML=BG.map(([k,n,on])=>`<div class="badge ${on?'':'off'}" id="bd-${k}"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="none" stroke="var(--acc)" stroke-width="1.5"/><circle cx="17" cy="17" r="9" fill="${on?'var(--acc)':'var(--line)'}"/><path d="M13 17l3 3 5-6" fill="none" stroke="var(--card)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="${on?1:0}"/></svg><span>${n}</span></div>`).join('')}
+let tm;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>e.classList.remove('on'),2600)}
+function earn(k){const b=BG.find(x=>x[0]==k);if(b[2])return;b[2]=1;badges();$('bd-'+k).classList.add('pop');toast('Badge earned: '+b[1])}
+const EXD=9;$('exp').innerHTML=[...Array(14)].map((_,i)=>`<i class="${i<EXD?'on':''}" title="Day ${i+1}"></i>`).join('');
+$('expl').textContent=`Experiment: caffeine by 14:00 · ${EXD} of 14 days done. When it ends, the cloud narrows with your real data.`;
+
+/* paylasim karti */
+let cardDay=null;
+function story(){const{ss,cum}=SIM;const m=base.sl+pct(ss.sl,.5);const lv=m<6?['Tired',1]:m<6.8?['Getting by',2]:m<7.4?['Rested',4]:['Fully charged',5];
+ const y=S.h==3650?yrNow+10:S.h==365?yrNow+1:'+2 weeks';
+ const ex=S.h>=365?`${Math.round(Math.max(0,pct(cum,.1))/24)}–${Math.round(Math.max(0,pct(cum,.9))/24)} days`:`${Math.round(Math.max(0,pct(cum,.1)))}–${Math.round(Math.max(0,pct(cum,.9)))} hours`;
+ $('story').innerHTML=cloudSVG+`<div><div style="font-size:14px;opacity:.85">Future me</div><div class="yr">${y}</div></div>
+ <div><div style="font-size:13px;opacity:.85">Sleep level</div><div class="lv">${lv[0]}</div><div class="meter">${[1,2,3,4,5].map(i=>`<i class="${i<=lv[1]?'on':''}"></i>`).join('')}</div></div>
+ <ul><li><b>+${Math.round(Math.max(0,pct(ss.sl,.1))*60)}–${Math.round(pct(ss.sl,.9)*60)} min</b>sleep per night</li><li><b>${ex}</b>extra sleep, in total</li><li><b>${sg(Math.round(pct(ss.en,.1)))}–${Math.round(pct(ss.en,.9))}</b>energy score</li>${cardDay!=null?`<li><b>${dur(D[cardDay].sl)}</b>inspired by: ${dayLabel(cardDay)}</li>`:''}</ul>
+ <div><div style="font:500 15px Inter Tight,sans-serif">HealthOps · one change: caffeine by ${hm(S.c)}</div><div class="fn">A forecast range, not a health promise. Synthetic demo.</div></div>`}
+$('copy').addEventListener('click',async()=>{const t=$('story').innerText.replace(/\n+/g,' · ');try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){toast('Could not copy, select the text instead')}earn('pay')});
+
+/* gunler + gerceklik kontrolu */
+const today=new Date();const GN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dateOf=i=>{const d=new Date(today);d.setDate(d.getDate()-(29-i));return d};
+const dayLabel=i=>i==29?'today':['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dateOf(i).getMonth()]+' '+dateOf(i).getDate();
+let sel=29;
+function days(){$('days').innerHTML=D.slice(16).map((d,j)=>{const i=j+16,k=d.sl<6?'bad':d.sl>=7?'good':'';return`<button class="day ${k}" data-d="${i}" aria-pressed="${i==sel}" aria-label="${dayLabel(i)}: ${dur(d.sl)} sleep"><i style="height:${((d.sl-3.5)/5.5*100).toFixed(0)}%"></i><small>${i==29?'Today':GN[dateOf(i).getDay()]}</small></button>`}).join('')}
+function rc(fix=false){const d=D[sel],bad=d.sl<6;
+ const opts=[['Stopping caffeine at 14:00',P.c,14-d.c],['Screens off at 23:00',P.s,23-d.s],['Going to bed at your usual time',P.d,-d.dev]].map(([n,p,dx])=>({n,g:p.m*dx,s:Math.abs(p.s*dx)})).sort((a,b)=>b.g-a.g);
+ const best=opts[0],gl=Math.max(0,best.g-1.28*best.s),gh=best.g+1.28*best.s;
+ const facts=`<p class="small">${dayLabel(sel)} · sleep ${dur(d.sl)} · caffeine ${hm(d.c)} · screen ${hm(d.s)} · bed ${hm(d.b)}</p>`;
+ if(!bad){$('rc').innerHTML=`<h3>${d.sl>=7?'Good day.':'Not bad.'}</h3>${facts}<p>${d.sl>=7?'This night is you at your best. Add it to your Future me card and share it.':'An average day. Biggest lever: '+best.n.toLowerCase()+'.'}</p><div><button class="pill" id="tocard">Add this day to the card ↗</button></div>`;
+  $('tocard').onclick=()=>{cardDay=sel;story();$('paylas').scrollIntoView()};return}
+ const bar=(n,v,lo,hi,mx,u)=>`<div class="bar"><span>${n}</span><span class="t"><i style="width:${(v/mx*100).toFixed(1)}%"></i>${fix?`<em style="left:${(lo/mx*100).toFixed(1)}%;width:${((hi-lo)/mx*100).toFixed(1)}%"></em>`:''}</span><b>${fix?u(lo)+'–'+u(hi):u(v)}</b></div>`;
+ const F=P.F.m,E=P.Es.m;
+ $('rc').innerHTML=`<h3>Reality check</h3>${facts}<p>${fix?`Biggest single lever: <b>${best.n.toLowerCase()}</b>. That night you would have slept roughly ${Math.round(gl*60)}–${Math.round(gh*60)} min longer.`:'Rough night. It happens. Which single change would have made the biggest difference?'}</p>
+ ${bar('Sleep',d.sl,d.sl+gl,d.sl+gh,9,v=>fx(v)+' h')}${bar('Focus',d.fo,d.fo+F*gl,d.fo+F*gh,6,v=>fx(v)+' h')}${bar('Energy',d.en,Math.min(99,d.en+E*gl),Math.min(100,d.en+E*gh),100,v=>Math.round(v)+'')}
+ <p class="small">${fix?'Black line: what happened. Red box: likely range with one change (80%).':'The black line is what actually happened that day.'}</p>
+ <div>${fix?`<button class="ghost" id="apply">Take this to the simulation ↗</button>`:`<button class="pill" id="fix">Change just one thing?</button>`}</div>`;
+ if(fix)$('apply').onclick=()=>{if(best.n.startsWith('Stopping'))S.c=14;else if(best.n.startsWith('Screens'))S.s=23;else S.r=.25;run();earn('ilk');$('demo').scrollIntoView()};
+ else $('fix').onclick=()=>rc(true)}
+$('days').addEventListener('click',e=>{const b=e.target.closest('.day');if(!b)return;sel=+b.dataset.d;days();rc()});
+
+/* mimari */
+const RT=[['Question','You','"What if I stop caffeine at 14:00?"'],['Plan','Orchestrator','Splits the task and sequences the agents. Muse Glimmer 30B.'],['Data','Intake + data','Structures the question and cleans the nightly logs.'],['Evidence','Evidence agent','Brings a prior from the literature and checks the quote verbatim.'],['Compute','Simulation','Conjugate Bayes in NumPy. Code, not a language model.',1],['Explain','Safety + explainer','Filters drugs and diagnosis, explains in ranges.']];
+$('route').innerHTML=RT.map(([a,n,p,c])=>`<div class="st"><span class="small" style="${c?'color:var(--acc)':''}">${a}</span><h3>${n}</h3><p>${p}</p></div>`).join('');
+const RW=[['Caffeine cutoff','MVP','Move your last coffee and see the effect on sleep.'],['Screen-off time','MVP','Put the phone down earlier.'],['Bedtime regularity','MVP','How going to bed at the same time affects energy.'],['Morning daylight','soon','Ten minutes outside after waking.'],['Exercise timing','soon','Move at noon instead of late evening.'],['Drugs, supplements, doses','never','The safety agent does not answer these.',1]];
+$('rows').innerHTML=RW.map(([n,t,p,no])=>`<div class="row ${no?'no':''}"><svg viewBox="0 0 40 14"><line x1="0" y1="7" x2="26" y2="7" stroke="var(--ink)" stroke-opacity=".5"/><circle cx="32" cy="7" r="5.5" fill="none" stroke="var(--acc)"/><circle cx="32" cy="7" r="2" fill="${no?'var(--now)':'var(--acc)'}"/></svg><div><h3>${n} <small>${t}</small></h3><p>${p}</p></div></div>`).join('');
+const pr=[['Caffeine',P.c,'h sleep / h'],['Screen',P.s,'h sleep / h'],['Bedtime spread',P.d,'h sleep / h']];
+$('post').innerHTML=pr.map(([n,p,u])=>`<div><b>${fx(p.m,2)} ± ${fx(p.s,2)}</b><span>${n}: prior ${fx(p.mu,2)}, your data ${fx(p.bh,2)} · ${u}</span></div>`).join('');
+
+/* hero: nokta bulutu + soru egrisi */
+let ST=[];
+const mk=sd=>{let z=sd;return()=>(z=z*16807%2147483647)/2147483647};
+const cr=P=>{let d=`M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;for(let i=0;i<P.length-1;i++){const a=P[i-1]||P[i],b=P[i],c=P[i+1],e=P[i+2]||c;d+=` C${(b[0]+(c[0]-a[0])/6).toFixed(1)},${(b[1]+(c[1]-a[1])/6).toFixed(1)} ${(c[0]-(e[0]-b[0])/6).toFixed(1)},${(c[1]-(e[1]-b[1])/6).toFixed(1)} ${c[0].toFixed(1)},${c[1].toFixed(1)}`}return d};
+function hero(){const s=$('art'),W=s.clientWidth,H=s.clientHeight-34;if(!W)return;const r=mk(4242);
+ const cx=W*.52,cy=H*.5,rad=Math.min(W*.48,H*.5);let o='';
+ for(let i=0;i<700;i++){const a=r()*6.2832,q=Math.sqrt(r())*(.86+r()*.18);o+=`<circle cx="${(cx+Math.cos(a)*q*rad).toFixed(1)}" cy="${(cy+Math.sin(a)*q*rad*.92).toFixed(1)}" r="1.5" fill="var(--faint)"/>`}
+ D.forEach((d,i)=>{const a=r()*6.2832,q=.1+.42*Math.sqrt(r()),x=cx+Math.cos(a)*q*rad,y=cy+Math.sin(a)*q*rad*.9;const c=d.sl>=7?'var(--acc)':d.sl<6?'var(--rose)':'var(--now)';
+  o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d.sl<6||d.sl>=7?3:2.4}" fill="${c}"/>`;if(i>=21)o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="none" stroke="var(--ink)" stroke-opacity=".45"/>`});
+ const P=[[.02,.08],[.30,.14],[.68,.18],[.86,.42],[.72,.68],[.44,.74],[.36,.52],[.52,.44]].map(([u,v])=>[u*W,v*H]);
+ ST=[P[1],P[2],P[3],P[4],P[5],P[7]];
+ o+=`<path d="${cr(P)}" fill="none" stroke="var(--ink)" stroke-opacity=".7" stroke-width="1.5"/>`;
+ ST.forEach((p,i)=>{o+=i==5?`<circle cx="${p[0]}" cy="${p[1]}" r="13" fill="none" stroke="var(--acc)" stroke-opacity=".5"/><circle cx="${p[0]}" cy="${p[1]}" r="6" fill="var(--acc)"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="6.5" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.3"/><circle cx="${p[0]}" cy="${p[1]}" r="2.2" fill="var(--ink)"/>`});
+ o+=`<text x="${P[0][0]}" y="${P[0][1]-12}" font-size="13" fill="var(--mute)">question</text>`;
+ s.innerHTML=o;leads()}
+function leads(){const L=$('lead');if(innerWidth<=720||!ST.length){L.innerHTML='';return}const hv=$('top').getBoundingClientRect(),fr=$('art').getBoundingClientRect();let o='';
+ [...document.querySelectorAll('#steps .mono')].forEach((k,i)=>{const p=ST[i];if(!p)return;const b=k.getBoundingClientRect(),x1=fr.left-hv.left+p[0],y1=fr.top-hv.top+p[1],x3=b.left-hv.left-10,y3=b.top-hv.top+b.height/2,x2=x3-40;
+  if(x2<=x1)return;o+=`<polyline points="${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y3.toFixed(1)} ${x3.toFixed(1)},${y3.toFixed(1)}" fill="none" stroke="var(--ink)" stroke-opacity=".25"/>`});L.innerHTML=o}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function question(){const q=[];if(Math.abs(S.c-base.c)>.2)q.push('last coffee at '+hm(S.c));if(Math.abs(S.s-base.s)>.2)q.push('screens off at '+hm(S.s));if(Math.abs(S.r-base.sd)>.04)q.push('bedtime within ±'+Math.round(S.r*60)+' min');return q.length?'What if: '+q.join(', ')+'?':'What if I change nothing?'}
+function heroSteps(){const{ss,cum}=SIM;const lo=Math.round(Math.max(0,pct(ss.sl,.1))*60),hi=Math.round(Math.max(0,pct(ss.sl,.9))*60),md=clamp(pct(ss.sl,.5)*60,0,90);
+ const hz=HZ.find(h=>h[0]==S.h)[1],tot=S.h>=365?`${Math.round(Math.max(0,pct(cum,.1))/24)}–${Math.round(Math.max(0,pct(cum,.9))/24)} days`:`${Math.round(Math.max(0,pct(cum,.1)))}–${Math.round(Math.max(0,pct(cum,.9)))} hours`;
+ const it=[['Question',question()],['Data','30 nights, average sleep '+dur(base.sl)],['Evidence','Literature prior, down-weighted with a₀ = 0.3'],['Simulation',`400 draws · β ${fx(P.c.m,2)} ± ${fx(P.c.s,2)} h/h`,1],['Safety','No drugs, no diagnosis, ranges only']];
+ $('steps').innerHTML=it.map(([a,b,m],i)=>`<div><div class="mono"><b>0${i+1}</b>${a}</div><div class="v"${m?' style="font:13px/1.5 \'IBM Plex Mono\',monospace"':''}>${esc(b)}</div></div>`).join('')+
+ `<div><div class="mono"><b>06</b>Result</div><div class="big">+${lo}–${hi}</div><div class="v">minutes of extra sleep per night</div><div class="sub">${tot} in total over ${hz}</div><div class="scale" title="0–90 min scale"><i style="left:${(md/90*100).toFixed(1)}%"></i></div></div>`;leads()}
+function funnel(){const s=$('fun'),W=s.clientWidth,H=s.clientHeight;if(!W)return;let o='';const cx=W/2,cy=H/2;
+ [.17,.5,.83].forEach((ya,g)=>{for(let k=0;k<10;k++){const y0=ya*H+(k-4.5)*4,yc=cy+(g*10+k-14.5)*.9;o+=`<path d="M0,${y0} C${W*.25},${y0} ${W*.28},${yc} ${W*.44},${yc} L${cx},${yc}" fill="none" stroke="var(--ink)" stroke-opacity=".32" stroke-width=".8"/>`}});
+ [.3,.7].forEach((yb,g)=>{for(let k=0;k<15;k++){const yc=cy+(g*15+k-14.5)*.9,y1=yb*H+(k-7)*4;o+=`<path d="M${cx},${yc} L${W*.56},${yc} C${W*.72},${yc} ${W*.75},${y1} ${W},${y1}" fill="none" stroke="var(--ink)" stroke-opacity=".32" stroke-width=".8"/>`}});
+ o+=`<line x1="${W*.43}" x2="${W*.57}" y1="${cy}" y2="${cy}" stroke="var(--acc)" stroke-width="3"/><text x="${cx}" y="${cy-24}" text-anchor="middle" font-size="16" fill="var(--acc)" style="paint-order:stroke;stroke:var(--bg);stroke-width:6px">HealthOps</text>`;s.innerHTML=o}
+function dots(){const s=$('dots'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const r=mk(99);let o='';const p=7;
+ for(let x=0;x<W;x+=p)for(let y=0;y<H;y+=p){const u=x/W,dens=.18+.5*Math.max(0,Math.sin(u*9+1.3))*Math.max(0,1-Math.abs(y-H/2)/(H*.55));const red=Math.abs(u-.66)<.035&&Math.abs(y-H*.5)<H*.32;
+  if(r()<(red?.9:dens))o+=`<rect x="${x}" y="${y}" width="2.4" height="2.4" fill="${red?'var(--acc)':'var(--faint)'}"/>`}s.innerHTML=o}
+function rank(){const L=[['Last coffee at 14:00',P.c.m*(14-base.c)],['Screens off at 23:00',P.s.m*(23-base.s)],['Bedtime within ±15 min',P.d.m*.8*(.25-base.sd)]].map(([n,g])=>[n,g*60]).sort((a,b)=>b[1]-a[1]);const mx=Math.max(...L.map(l=>l[1]),1);
+ $('rank').innerHTML=L.map(([n,g])=>`<div><span>${n}</span><i style="width:${Math.max(2,g/mx*100).toFixed(1)}%"></i><b>${g>=0?'+':'−'}${Math.abs(Math.round(g))} min</b></div>`).join('')}
+const cloudSVG=(()=>{const r=mk(7);let o='';for(let i=0;i<220;i++){const a=r()*6.2832,q=Math.sqrt(r());const red=q<.35&&r()<.5;o+=`<circle cx="${(130+Math.cos(a)*q*110).toFixed(1)}" cy="${(130+Math.sin(a)*q*100).toFixed(1)}" r="${red?2.6:1.5}" fill="${red?'var(--acc)':'var(--faint)'}"/>`}return`<svg class="cl" viewBox="0 0 260 260" aria-hidden="true">${o}</svg>`})();
+const ro2=new ResizeObserver(()=>{hero();funnel();dots()});ro2.observe($('art'));ro2.observe($('fun'));ro2.observe($('dots'));
+addEventListener('resize',leads);
+
+/* olaylar */
+LV.forEach(([k])=>$('lv-'+k).addEventListener('input',e=>{S[k]=+e.target.value;run(false);earn('ilk')}));
+$('hz').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;S.h=+b.dataset.h;run();if(S.h==3650)earn('zaman')});
+$('mt').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;S.m=b.dataset.m;syncUI();drawAll()});
+function parse(q){q=q.toLowerCase();const tm=q.match(/(\d{1,2})(?:[:.](\d{2}))?\s*(pm|am)?/);let t=tm?(+tm[1])+(tm[2]?+tm[2]/60:0):null;if(tm&&tm[3]=='pm'&&t<12)t+=12;if(/10 years|ten years/.test(q)&&tm&&tm[1]=='10'&&!tm[2]&&!tm[3])t=null;
+ if(/caffeine|coffee|tea|espresso|latte|cola/.test(q))S.c=clamp(t??14,12,21);
+ else if(/screen|phone|instagram|tiktok|netflix|scroll|laptop/.test(q))S.s=clamp(t==null?23:t<12?t+24:t,21,26);
+ else if(/bed|sleep at the same|regular|routine|same time/.test(q))S.r=.25;
+ if(/10 years?|ten years?|decade/.test(q))S.h=3650;else if(/year/.test(q))S.h=365;else if(/week/.test(q))S.h=14;
+ run();earn('ilk');if(S.h==3650)earn('zaman')}
+$('askf').addEventListener('submit',e=>{e.preventDefault();const v=$('ask').value.trim();if(v)parse(v)});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;$('ask').value=b.textContent;parse(b.textContent)});
+
+badges();days();rc();rank();run();
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const hm=h=>{h=((h%24)+24)%24;let H=Math.floor(h),M=Math.round((h-H)*60);if(M==60){H=(H+1)%24;M=0}return String(H).padStart(2,'0')+':'+String(M).padStart(2,'0')};
+const hmin=h=>{const m=Math.round(Math.abs(h)*60);return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+const smin=m=>(m>=0?'+':'−')+Math.abs(Math.round(m))+' min';
+const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const sd=a=>{const m=avg(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
+const rngOf=s0=>{let s=s0;return()=>(s=s*16807%2147483647)/2147483647};
+const gauss=r=>{const u=r()||1e-9,v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)};
+
+/* parametreler (kaynak tablosuna bakin) */
+const WT=62,PK={ka:4,vd:.6};
+const BP={tr:18.2,td:4.2,H0:.67,L0:.17,a:.12,phi:12};
+const KC=.011,NEED=7.5,FL=.325,DT=5/60;
+const CUR={cups:2,mg:95,last:17.2,screen:24.55,bed:24.8,wake:7.5,light:5,ex:1,th:5};
+const S={cups:2,mg:95,last:14,screen:23,bed:23.5,wake:7.5,light:20,ex:3,th:5,hz:14,seed:13};
+const CT=[['Caffeine',0],['cups','Cups per day',1,4,1,v=>v+(v>1?' cups':' cup')],['mg','Caffeine per cup',40,200,5,v=>v+' mg'],['last','Last cup',10,21,.25,hm],['th','Your caffeine half-life',2,10,.5,v=>v+' h'],
+ ['Light and screens',0],['screen','Screens off',21,26,.25,hm],['light','Morning daylight',0,60,5,v=>v+' min'],
+ ['Sleep',0],['bed','Lights out',21.5,26,.25,hm],['wake','Alarm',5.5,9.5,.25,hm],
+ ['Activity',0],['ex','Exercise sessions per week',0,7,1,v=>v+'×']];
+
+/* modeller */
+const doses=(p,day,j)=>{const n=p.cups,out=[];for(let i=0;i<n;i++){const t=n==1?p.last:9+(p.last-9)*i/(n-1);out.push({t:day*24+t+(i==n-1?j:0),mg:p.mg})}return out};
+const conc=(t,D,th)=>{const ke=Math.LN2/th;let c=0;for(const d of D){const u=t-d.t;if(u>0)c+=d.mg/(PK.vd*WT)*PK.ka/(PK.ka-ke)*(Math.exp(-ke*u)-Math.exp(-PK.ka*u))}return c};
+const phase=p=>BP.phi+Math.min(1.5,.3*Math.max(0,p.screen-21))-Math.min(1,.5*p.light/30);
+const Cp=(t,ph)=>Math.sin(2*Math.PI*(t-ph)/24);
+function sim(p,days,r){/* gun k: uyanis k*24+wake, yatis k*24+bed */
+ const ph=phase(p),out=[],tr=[];let S0=.3,t=p.wake,D=[],asleep=false,on=0,wk=p.wake,k=0,bed=p.bed,ft=0;
+ const plan=k=>{const jb=r?gauss(r)*.4:0,jc=r?gauss(r)*.35:0;bed=k*24+p.bed+jb;D=D.concat(doses(p,k,jc)).filter(d=>d.t>k*24-30)};
+ plan(0);let rec={};
+ while(k<days){const c=conc(t,D,p.th),H=BP.H0+BP.a*Cp(t,ph),L=BP.L0+BP.a*Cp(t,ph),Se=S0-KC*c;
+  if(!asleep){const al=(H-Se)-.12*Math.exp(-(t-wk)/.6);if(t>=wk)ft+=clamp((al-.25)/.15,0,1)*DT;
+   if(k==days-1)tr.push([t,Se,H,L,c,al,0]);
+   S0+=(1-S0)*(1-Math.exp(-DT/BP.tr))*(1+.04*p.ex/7*3);
+   if(t>=bed&&(Se>=H||t>=bed+3)){asleep=true;on=Math.max(t,bed+1/6);rec={bed,on,mgBed:conc(bed,D,p.th)*PK.vd*WT,lat:on-bed}}}
+  else{if(k==days-1)tr.push([t,Se,H,L,c,null,1]);S0*=Math.exp(-DT/BP.td);const alarm=(k+1)*24+p.wake;
+   if(t>=alarm||(S0<=L&&t>on+5)){asleep=false;wk=t;rec.wake=t;rec.tst=t-on;rec.focus=ft;out.push(rec);ft=0;k++;if(k<days)plan(k)}}
+  t+=DT}
+ return{n:out,tr}}
+function arm(p,r){const res=sim(p,16,r).n.slice(2);let debt=0;const ex=r?r:null;
+ return res.map((d,i)=>{const tst=d.tst+(r?gauss(r)*.6:0);debt=Math.max(0,debt*.8+(NEED-tst));
+  return{...d,tst,debt,rhr:60.5+.55*debt-.5*p.ex+(r?gauss(r)*.8:0),hrv:52-1.7*debt+1.6*p.ex+(r?gauss(r)*2.5:0)}})}
+
+/* kontroller */
+const lab=$('lab');
+$('ctl').innerHTML=CT.map(c=>c[1]===0?`<h4>${c[0]}</h4>`:`<div class="cv"><label for="x-${c[0]}"><span>${c[1]}</span><output id="xo-${c[0]}"></output></label><input type="range" id="x-${c[0]}" min="${c[2]}" max="${c[3]}" step="${c[4]}" value="${S[c[0]]}"><span class="cur">Current Ece: ${c[5](CUR[c[0]])}</span></div>`).join('')+
+ `<div class="cv" style="border-top:1px solid var(--ink);margin-top:14px"><div class="seg"><button class="ghost" id="xreset" type="button">Reset to suggested</button><button class="ghost" id="xcur" type="button">Copy current</button></div><p class="note" style="margin-top:8px">Sliders set the changed arm. The current arm is Ece's own average from her 30 nights.</p></div>`;
+const HZL=[[1,'1 day'],[14,'2 weeks'],[3650,'10 years']];
+$('lhz').innerHTML=HZL.map(([d,n])=>`<button class="ghost" data-lh="${d}">${n}</button>`).join('');
+
+/* cizim */
+const charts=[];const reg=(id,fn)=>{charts.push([id,fn])};
+function plot(id,o){const s=$(id);const W=s.clientWidth,H=s.clientHeight;if(!W)return;const m={l:o.l??38,r:o.r??14,t:8,b:22};
+ const X=v=>m.l+(v-o.x[0])/(o.x[1]-o.x[0])*(W-m.l-m.r),Y=v=>H-m.b-(v-o.y[0])/(o.y[1]-o.y[0])*(H-m.t-m.b);
+ let g='';(o.yt||[]).forEach(([v,l])=>{g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${l}</text>`});
+ const xt=o.xt||[];const step=W<420&&xt.length>5?2:1;xt.forEach(([v,l],i)=>{if(i%step)return;g+=`<text x="${X(v)}" y="${H-5}" text-anchor="middle">${l}</text>`});
+ s.innerHTML=g+o.d(X,Y,W,H,m)}
+const path=(a,X,Y)=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('');
+const hours=(a,b,st)=>{const o=[];for(let h=Math.ceil(a/st)*st;h<=b;h+=st)o.push([h,hm(h)]);return o};
+const draw=()=>charts.forEach(([id,fn])=>fn());
+
+let A,B,RA,RB,XA,XB,EA,EB,ran=0;
+function compute(){RA=sim(CUR,4,null);RB=sim(S,4,null);A=RA.n[3];B=RB.n[3];
+ const r=rngOf(S.seed*7919+1);XA=arm(CUR,r);const r2=rngOf(S.seed*104729+3);XB=arm(S,r2);EA=arm(CUR,null);EB=arm(S,null)}
+
+function kpis(){const ma=avg(EA.map(d=>d.tst)),mb=avg(EB.map(d=>d.tst)),fa=avg(EA.map(d=>d.focus)),fb=avg(EB.map(d=>d.focus));
+ const K=[['Falls asleep',hm(B.on),'current '+hm(A.on),(B.on-A.on)*60,1],['Total sleep, 14-day avg',hmin(mb),smin((mb-ma)*60)+' vs current',(mb-ma),0],['Caffeine at lights out',Math.round(B.mgBed)+' mg','current '+Math.round(A.mgBed)+' mg',B.mgBed-A.mgBed,1],
+  ['Sleep debt, day 14',EB.at(-1).debt.toFixed(1)+' h','current '+EA.at(-1).debt.toFixed(1)+' h',EB.at(-1).debt-EA.at(-1).debt,1],['Focus-ready hours a day',fb.toFixed(1)+' h',(fb-fa>=0?'+':'−')+Math.abs(fb-fa).toFixed(1)+' h vs current',fb-fa,0]];
+ $('kpi').innerHTML=K.map(([n,v,c,dlt,lowGood])=>`<div><span>${n}</span><b>${v}</b><em class="${(lowGood?dlt<0:dlt>0)?'up':''}">${c}</em></div>`).join('');
+ $('lfind').textContent=mb>ma+.05?`Changed Ece sleeps ${Math.round((mb-ma)*60)} min longer a night.`:mb<ma-.05?`This change costs Ece ${Math.round((ma-mb)*60)} min of sleep a night.`:'This change barely moves Ece’s sleep.'}
+
+reg('g1',()=>{const x0=6,x1=30,ca=[],cb=[];const DA=doses(CUR,0,0),DB=doses(S,0,0);let mx=0;
+ for(let t=x0;t<=x1;t+=.1){const a=conc(t,DA,CUR.th)*PK.vd*WT,b=conc(t,DB,S.th)*PK.vd*WT;mx=Math.max(mx,a,b);ca.push([t,a]);cb.push([t,b])}
+ const top=Math.ceil(mx/50)*50||50;
+ $('f1').textContent=`At lights out Ece still carries ${Math.round(A.mgBed)} mg now, ${Math.round(B.mgBed)} mg after the change. Half-life ${S.th} h.`;
+ plot('g1',{x:[x0,x1],y:[0,top],xt:hours(x0,x1,3),yt:[0,top/2,top].map(v=>[v,v+' mg']),l:52,d:(X,Y,W,H)=>`<path d="${path(ca,X,Y)}" fill="none" stroke="var(--now)" stroke-width="2"/><path d="${path(cb,X,Y)}" fill="none" stroke="var(--acc)" stroke-width="2"/>
+  ${[[CUR.bed,'var(--now)',A.mgBed,'k'],[S.bed,'var(--acc)',B.mgBed,'r']].map(([b,c,v,cl],i)=>`<line x1="${X(b)}" x2="${X(b)}" y1="8" y2="${H-22}" stroke="${c}" stroke-dasharray="3 4"/><text class="${cl}" x="${X(b)+(i?-6:6)}" y="${20+i*16}" text-anchor="${i?'end':'start'}">${Math.round(v)} mg at ${hm(b)}</text>`).join('')}
+  ${DA.map(d=>`<line x1="${X(d.t)}" x2="${X(d.t)}" y1="${H-22}" y2="${H-30}" stroke="var(--now)" stroke-width="2"/>`).join('')}${DB.map(d=>`<line x1="${X(d.t)}" x2="${X(d.t)}" y1="${H-22}" y2="${H-34}" stroke="var(--acc)" stroke-width="2"/>`).join('')}`})});
+
+reg('g2',()=>{const t0=RB.tr[0][0],ta=RA.tr,tb=RB.tr,x0=t0,x1=t0+26;const f=a=>a.filter(p=>p[0]<=x1);
+ $('f2').textContent=`Sleep starts when pressure S meets the upper threshold. Caffeine lowers effective S; evening screens shift the clock ${(phase(CUR)-BP.phi).toFixed(1)} h later now, ${(phase(S)-BP.phi).toFixed(1)} h after the change.`;
+ const band=(a,y,c)=>{let o='',st=null;a.forEach(p=>{if(p[6]&&st==null)st=p[0];if(!p[6]&&st!=null){o+=`<rect x="${y.X(st)}" y="${y.y}" width="${y.X(p[0])-y.X(st)}" height="6" fill="${c}"/>`;st=null}});if(st!=null)o+=`<rect x="${y.X(st)}" y="${y.y}" width="${y.X(x1)-y.X(st)}" height="6" fill="${c}"/>`;return o};
+ plot('g2',{x:[x0,x1],y:[0,1],xt:hours(x0,x1,4),yt:[[.2,'0.2'],[.5,'0.5'],[.8,'0.8']],d:(X,Y,W,H)=>`<path d="${path(f(tb).map(p=>[p[0],p[2]]),X,Y)}" fill="none" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".55"/><path d="${path(f(tb).map(p=>[p[0],p[3]]),X,Y)}" fill="none" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".55"/>
+  <path d="${path(f(ta).map(p=>[p[0],p[1]]),X,Y)}" fill="none" stroke="var(--now)" stroke-width="2"/><path d="${path(f(tb).map(p=>[p[0],p[1]]),X,Y)}" fill="none" stroke="var(--acc)" stroke-width="2"/>
+  ${band(f(ta),{X,y:12},'var(--now)')}${band(f(tb),{X,y:22},'var(--acc)')}<text x="${W-16}" y="${Y(.84)}" text-anchor="end">H</text><text x="${W-16}" y="${Y(.3)}" text-anchor="end">L</text><text x="44" y="20">asleep</text>`})});
+
+reg('g3',()=>{const n=EA.length,mx=Math.max(4,...EA.map(d=>d.debt),...EB.map(d=>d.debt));const top=Math.ceil(mx/2)*2;
+ $('f3').textContent=`After 14 days Ece carries ${EA.at(-1).debt.toFixed(1)} h of sleep debt now, ${EB.at(-1).debt.toFixed(1)} h with the change.`;
+ const L=(a,k)=>a.map((d,i)=>[i+1,d[k]]);const dd=[1,4,7,10,14].map(v=>[v,'day '+v]);
+ plot('g3',{x:[1,n],y:[0,top],xt:dd,yt:[0,top/2,top].map(v=>[v,v+' h']),d:(X,Y)=>`<path d="${path(L(EA,'debt'),X,Y)}" fill="none" stroke="var(--now)" stroke-width="2"/><path d="${path(L(EB,'debt'),X,Y)}" fill="none" stroke="var(--acc)" stroke-width="2"/>`});
+ for(const[id,k]of[['g3a','rhr'],['g3b','hrv']]){const all=[...EA,...EB].map(d=>d[k]),lo=Math.floor(Math.min(...all)-1),hi=Math.ceil(Math.max(...all)+1);
+  plot(id,{x:[1,n],y:[lo,hi],xt:[[1,'1'],[14,'14']],yt:[[lo,lo],[hi,hi]],l:30,d:(X,Y)=>`<path d="${path(L(EA,k),X,Y)}" fill="none" stroke="var(--now)" stroke-width="1.6"/><path d="${path(L(EB,k),X,Y)}" fill="none" stroke="var(--acc)" stroke-width="1.6"/><text class="r" x="${X(n)}" y="${Y(EB.at(-1)[k])-8}" text-anchor="end">${EB.at(-1)[k].toFixed(0)}</text>`})}});
+
+reg('g4',()=>{const wa=RA.tr.filter(p=>p[5]!=null),wb=RB.tr.filter(p=>p[5]!=null);const N=a=>a.map(p=>[p[0],clamp(p[5]/.42*100,0,100)]);
+ const fa=avg(EA.map(d=>d.focus)),fb=avg(EB.map(d=>d.focus));const x0=Math.min(wa[0][0],wb[0][0]),x1=Math.max(wa.at(-1)[0],wb.at(-1)[0]);
+ $('f4').textContent=`Focus-ready hours: ${fa.toFixed(1)} now, ${fb.toFixed(1)} after the change.`;
+ plot('g4',{x:[x0,x1],y:[0,100],xt:hours(x0,x1,3),yt:[[0,'0'],[50,'50'],[100,'100']],d:(X,Y)=>`<line x1="${X(x0)}" x2="${X(x1)}" y1="${Y(FL/.42*100)}" y2="${Y(FL/.42*100)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".55"/><path d="${path(N(wa),X,Y)}" fill="none" stroke="var(--now)" stroke-width="2"/><path d="${path(N(wb),X,Y)}" fill="none" stroke="var(--acc)" stroke-width="2"/>`})});
+
+let shown=14;
+reg('g5',()=>{const hz=S.hz;const ta=XA.map(d=>d.tst),tb=XB.map(d=>d.tst),diff=avg(tb)-avg(ta),se=Math.sqrt(sd(ta)**2/ta.length+sd(tb)**2/tb.length),ci=[diff-2.05*se,diff+2.05*se];
+ const pooled=Math.sqrt((sd(ta)**2+sd(tb)**2)/2),dz=diff/pooled,pb=.5*(1+erf(diff/se/Math.SQRT2));
+ $('xst').innerHTML=[[smin(diff*60),'effect on sleep per night'],[`${smin(ci[0]*60)} to ${smin(ci[1]*60)}`,'95% confidence interval'],[dz.toFixed(2),'effect size, Cohen’s d'],[Math.round(pb*100)+'%','chance the change helps']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+ if(hz==1){$('oth').textContent='One night, side by side';$('otag').innerHTML='<b>Timing</b> · from the two-process run';
+  $('f5').textContent=`Current Ece sleeps ${hm(A.on)}–${hm(A.wake)} (${hmin(A.tst)}). Changed Ece sleeps ${hm(B.on)}–${hm(B.wake)} (${hmin(B.tst)}).`;
+  const x0=Math.floor(Math.min(A.bed,B.bed)-1),x1=Math.max(A.wake,B.wake)+1;
+  plot('g5',{x:[x0,x1],y:[0,3],xt:hours(x0,x1,1),l:110,d:(X,Y)=>[[A,'Current Ece','var(--now)',2],[B,'Changed Ece','var(--acc)',1]].map(([d,n,c,y])=>`<text x="104" y="${Y(y)+4}" text-anchor="end" class="k">${n}</text><line x1="${X(d.bed)}" x2="${X(d.on)}" y1="${Y(y)}" y2="${Y(y)}" stroke="${c}" stroke-dasharray="2 3"/><rect x="${X(d.on)}" y="${Y(y)-9}" width="${X(d.wake)-X(d.on)}" height="18" fill="${c}"/><text x="${X(d.on)}" y="${Y(y)-16}">${hm(d.on)}</text><text x="${X(d.wake)}" y="${Y(y)-16}" text-anchor="end">${hm(d.wake)}</text><text x="${X(d.bed)}" y="${Y(y)+26}">lights out ${hm(d.bed)}, latency ${Math.round(d.lat*60)} min</text>`).join('')})}
+ else if(hz==14){$('oth').textContent='14-day n-of-1 experiment';$('otag').innerHTML='<b>Two arms</b> · daily noise, Welch interval';
+  $('f5').textContent=`Simulated ${ran?'run '+ran:'baseline run'}: changed Ece sleeps ${smin(diff*60)} a night on average, 95% CI ${smin(ci[0]*60)} to ${smin(ci[1]*60)}.`;
+  const all=[...ta,...tb],lo=Math.floor(Math.min(...all)*2)/2,hi=Math.ceil(Math.max(...all)*2)/2;
+  plot('g5',{x:[.5,14.5],y:[lo,hi],xt:[1,4,7,10,14].map(v=>[v,'day '+v]),yt:[lo,(lo+hi)/2,hi].map(v=>[v,v.toFixed(1)+' h']),l:46,d:(X,Y,W)=>{let o='';
+   for(const[a,c,m]of[[ta,'var(--now)',avg(ta)],[tb,'var(--acc)',avg(tb)]]){o+=`<line x1="${X(.5)}" x2="${X(14.5)}" y1="${Y(m)}" y2="${Y(m)}" stroke="${c}" stroke-dasharray="5 4"/>`;a.forEach((v,i)=>{if(i<shown)o+=`<circle cx="${X(i+1)+(c=='var(--now)'?-5:5)}" cy="${Y(v)}" r="5" fill="${c=='var(--now)'?'#fff':c}" stroke="${c}" stroke-width="1.5"/>`})}
+   return o+`<text class="r" x="${X(14.5)}" y="${Y(avg(tb))-8}" text-anchor="end">changed mean ${hmin(avg(tb))}</text><text x="${X(14.5)}" y="${Y(avg(ta))+16}" text-anchor="end">current mean ${hmin(avg(ta))}</text>`}})}
+ else{$('oth').textContent='Ten years, as a probability cloud';$('otag').innerHTML='<b>Projection</b> · effect × adherence drift';
+  const r=rngOf(99),M=300,yrs=[...Array(41)].map((_,i)=>i/4),Q=yrs.map(()=>[]);
+  for(let m=0;m<M;m++){const eff=diff+se*gauss(r),a0=.6+.4*r(),z=gauss(r);let cum=0;yrs.forEach((y,i)=>{if(i){const ad=clamp(a0+z*.15*Math.sqrt(y),0,1);cum+=eff*ad*365/4}Q[i].push(cum/24)})}
+  const pq=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(p*(s.length-1))]};const P=Q.map(a=>[pq(a,.1),pq(a,.25),pq(a,.5),pq(a,.75),pq(a,.9)]);
+  $('f5').textContent=`If Ece keeps the change, she banks about ${Math.round(P.at(-1)[0])}–${Math.round(P.at(-1)[4])} extra days of sleep over ten years (80% range). The cloud widens because adherence drifts.`;
+  const lo=Math.min(0,...P.map(p=>p[0])),hi=Math.max(1,...P.map(p=>p[4]));const yr=new Date().getFullYear();
+  plot('g5',{x:[0,10],y:[lo,hi],xt:[0,2,4,6,8,10].map(v=>[v,String(yr+v)]),yt:[lo,(lo+hi)/2,hi].map(v=>[v,Math.round(v)+' d']),l:46,d:(X,Y)=>{const b=(i,j)=>yrs.map((y,k)=>X(y).toFixed(1)+','+Y(P[k][i]).toFixed(1)).join(' ')+' '+yrs.map((y,k)=>X(y).toFixed(1)+','+Y(P[k][j]).toFixed(1)).reverse().join(' ');
+   return`<polygon points="${b(0,4)}" fill="var(--acc)" opacity=".12"/><polygon points="${b(1,3)}" fill="var(--acc)" opacity=".22"/><path d="${path(yrs.map((y,k)=>[y,P[k][2]]),X,Y)}" fill="none" stroke="var(--acc)" stroke-width="2"/><line x1="${X(0)}" x2="${X(10)}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--now)" stroke-width="2"/><text x="${X(10)}" y="${Y(0)+16}" text-anchor="end">current Ece, no change</text><text class="r" x="${X(10)}" y="${Y(P.at(-1)[2])-10}" text-anchor="end">median ${Math.round(P.at(-1)[2])} days</text>`}})}});
+function erf(x){const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))}
+
+const SRC=[['Caffeine in the body','C(t) = D·ka/(Vd·W·(ka−ke))·(e^−ke·t − e^−ka·t); ka 4 /h, Vd 0.6 L/kg, W 62 kg, t½ 5 h (slider 2–10 h)','Mean half-life about 5 h with wide individual range: Nehlig A., Pharmacological Reviews, 2018'],
+ ['Caffeine → sleep','Effective pressure S − 0.011·C (mg/L); assumed, calibrated so 400 mg six hours before bed delays sleep about an hour','Drake C. et al., J Clin Sleep Med, 2013: caffeine 6 h before bed still reduced sleep by more than an hour'],
+ ['Sleep pressure and clock','S rises 1−(1−S)e^−t/18.2 awake, falls S·e^−t/4.2 asleep; H = 0.67 + 0.12·C(t), L = 0.17 + 0.12·C(t)','Borbély A., Human Neurobiology, 1982; Daan S., Beersma D., Borbély A., Am J Physiol, 1984'],
+ ['Evening screens','Clock delay 0.3 h per screen hour after 21:00, max 1.5 h; assumed size','Chang A.-M. et al., PNAS, 2015: evening e-reader use delayed melatonin and sleep'],
+ ['Morning daylight','Clock advance 0.5 h per 30 min of morning light, max 1 h; assumed size','Khalsa S.B.S. et al., J Physiol, 2003: human phase response curve to light'],
+ ['Focus and energy','Alertness = (H − S) − 0.12·e^−(t−wake)/0.6 (sleep inertia); focus hours = time-weighted share of alertness between 0.25 and 0.40 (line at 0.325)','Åkerstedt T., Folkard S., Chronobiology International, 1997: three-process model of alertness'],
+ ['Recovery','Debt = 0.8·debt + (7.5 h need − sleep); RHR +0.55 bpm and HRV −1.7 ms per hour of debt; assumed sizes','Direction from sleep-restriction studies; sizes are demo calibrations'],
+ ['Experiment','Two arms × 14 nights, bedtime and caffeine jitter, ±36 min night-to-night noise; Welch 95% interval, Cohen’s d','Standard n-of-1 analysis; simulated, not measured']];
+$('srcb').innerHTML=SRC.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${['Panel','Model','Source'][i]}">${c}</td>`).join('')}</tr>`).join('');
+
+function sync(){CT.forEach(c=>{if(c[1]===0)return;const el=$('x-'+c[0]);el.value=S[c[0]];el.style.setProperty('--p',((S[c[0]]-c[2])/(c[3]-c[2])*100)+'%');$('xo-'+c[0]).textContent=c[5](S[c[0]])});
+ document.querySelectorAll('[data-lh]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.lh==S.hz))}
+function render(){compute();sync();kpis();draw()}
+$('ctl').addEventListener('input',e=>{const k=e.target.id.slice(2);if(k in S){S[k]=+e.target.value;render()}});
+$('xreset').onclick=()=>{Object.assign(S,{cups:2,mg:95,last:14,screen:23,bed:23.5,wake:7.5,light:20,ex:3,th:5});render()};
+$('xcur').onclick=()=>{Object.assign(S,{...CUR});render()};
+$('lhz').addEventListener('click',e=>{const b=e.target.closest('[data-lh]');if(!b)return;S.hz=+b.dataset.lh;sync();draw()});
+const rmo=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('runx').onclick=()=>{S.seed++;ran++;S.hz=14;render();if(rmo)return;shown=0;const iv=setInterval(()=>{shown++;draw();if(shown>=14)clearInterval(iv)},90)};
+const lro=new ResizeObserver(draw);['g1','g2','g3','g3a','g3b','g4','g5'].forEach(id=>lro.observe($(id)));
+
+/* yonlendirme */
+const site=$('site');
+function route(){const L=location.hash=='#lab';site.hidden=L;lab.hidden=!L;if(L){scrollTo(0,0);draw()}else if(location.hash){const t=document.querySelector(location.hash);t&&t.scrollIntoView()}}
+addEventListener('hashchange',route);
+render();route();
+}
+</script>
+</body>
+</html>
