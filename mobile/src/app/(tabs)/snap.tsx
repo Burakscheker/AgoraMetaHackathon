@@ -5,7 +5,7 @@ import { saveMeal, watchTodayMeals } from '@/data/meals';
 import { useLive } from '@/data/useLive';
 import { useSignedIn } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { ai, aiMode } from '@/services/ai';
+import { aiMode, estimateMeal } from '@/services/ai';
 import type { MealEstimate } from '@/services/ai';
 import { pickImage } from '@/services/media';
 import type { PickedImage } from '@/services/media';
@@ -13,7 +13,9 @@ import { recordActivity } from '@/services/scoring';
 import { Card, Ghost, H1, H3, Mono, Notice, Pill, Row, Screen, Small, useFlash } from '@/ui/components';
 import { C, S } from '@/ui/theme';
 
-/** Photo of a meal or drink → calories. The estimate comes from services/ai.ts (mock until connected). */
+const CONFIDENCE: Record<MealEstimate['confidence'], string> = { low: 'düşük güven', medium: 'orta güven', high: 'yüksek güven' };
+
+/** Meal or drink photo → calories and nutrition; saved meals count towards today's score. */
 export default function SnapScreen() {
   const { uid, profile } = useSignedIn();
   const meals = useLive(uid, watchTodayMeals(uid), []);
@@ -32,7 +34,7 @@ export default function SnapScreen() {
       setPhoto(image);
       setEstimate(null);
       setBusy('estimate');
-      setEstimate(await ai.estimateMeal({ base64: image.base64, mimeType: 'image/jpeg' }));
+      setEstimate(await estimateMeal({ base64: image.base64, mimeType: 'image/jpeg' }));
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -54,7 +56,7 @@ export default function SnapScreen() {
         totals: estimate.totals ?? null,
       });
       const fresh = await recordActivity(uid, { type: 'meal_logged', meta: { kcal: estimate.totalKcal } }, profile?.badges ?? []);
-      flash(fresh.length ? 'Badge earned: ' + fresh.join(', ') : 'Saved to today');
+      flash(fresh.length ? 'Rozet kazandın: ' + fresh.join(', ') : 'Bugüne eklendi');
       setPhoto(null);
       setEstimate(null);
     } catch (e) {
@@ -70,18 +72,18 @@ export default function SnapScreen() {
     <View style={{ flex: 1 }}>
       <Screen>
         <View style={{ gap: 6 }}>
-          <Mono>Snap</Mono>
-          <H1>What’s on the plate?</H1>
+          <Mono>Öğün</Mono>
+          <H1>Tabağında ne var?</H1>
           <Small>
             {aiMode === 'mock'
-              ? 'Take a photo of a meal or a drink. Until the photo model is connected, the numbers are a fixed demo estimate.'
-              : 'Take a photo of a meal or a drink and get its calories and macros.'}
+              ? 'Bir yemeğin ya da içeceğin fotoğrafını çek. Sunucu bağlı olmadığı için değerler örnek tahmin.'
+              : 'Bir yemeğin ya da içeceğin fotoğrafını çek; kalori ve besin değerleri bugünkü skoruna girer.'}
           </Small>
         </View>
 
         <Row style={{ flexWrap: 'wrap' }}>
-          <Pill label="Take a photo" onPress={() => pick('camera')} disabled={busy !== null} />
-          <Ghost label="Choose from library" onPress={() => pick('library')} disabled={busy !== null} />
+          <Pill label="Fotoğraf çek" onPress={() => pick('camera')} disabled={busy !== null} />
+          <Ghost label="Galeriden seç" onPress={() => pick('library')} disabled={busy !== null} />
         </Row>
 
         {error && <Notice tone="error">{error}</Notice>}
@@ -92,26 +94,26 @@ export default function SnapScreen() {
             {busy === 'estimate' && (
               <Row>
                 <ActivityIndicator color={C.acc} />
-                <Small>Estimating…</Small>
+                <Small>Hesaplanıyor…</Small>
               </Row>
             )}
             {estimate && (
               <View style={{ gap: S.sm }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <H3>{estimate.totalKcal} kcal</H3>
-                  <Mono>{estimate.confidence} confidence</Mono>
+                  <Mono>{CONFIDENCE[estimate.confidence]}</Mono>
                 </Row>
                 {estimate.items.map((item) => (
                   <Row key={item.name} style={styles.item}>
                     <Text style={styles.itemName}>{item.name}</Text>
                     <Small>
-                      P {item.protein} · C {item.carbs} · F {item.fat} g
+                      P {Math.round(item.protein)} · K {Math.round(item.carbs)} · Y {Math.round(item.fat)} g
                     </Small>
-                    <Text style={styles.itemKcal}>{item.kcal}</Text>
+                    <Text style={styles.itemKcal}>{Math.round(item.kcal)}</Text>
                   </Row>
                 ))}
                 {estimate.note && <Small>{estimate.note}</Small>}
-                {estimate.items.length > 0 && <Pill label="Save to today" onPress={save} loading={busy === 'save'} />}
+                {estimate.items.length > 0 && <Pill label="Bugüne ekle" onPress={save} loading={busy === 'save'} />}
               </View>
             )}
           </Card>
@@ -119,11 +121,11 @@ export default function SnapScreen() {
 
         <Card>
           <Row style={{ justifyContent: 'space-between' }}>
-            <H3>Today</H3>
+            <H3>Bugün</H3>
             <Text style={styles.total}>{todayKcal} kcal</Text>
           </Row>
           {meals.error && <Notice tone="error">{friendlyError(meals.error)}</Notice>}
-          {meals.data.length === 0 && !meals.loading && <Small>No meals yet today.</Small>}
+          {meals.data.length === 0 && !meals.loading && <Small>Bugün henüz öğün yok.</Small>}
           {meals.data.map((m) => (
             <Row key={m.id} gap={S.md}>
               {m.photo ? <Image source={{ uri: m.photo }} style={styles.thumb} /> : <View style={[styles.thumb, { backgroundColor: C.soft }]} />}
@@ -132,7 +134,7 @@ export default function SnapScreen() {
                   {m.items.map((i) => i.name).join(', ')}
                 </Text>
                 <Small>
-                  {m.createdAt?.toDate().toTimeString().slice(0, 5)} · {m.source === 'mock' ? 'demo estimate' : m.source}
+                  {m.createdAt?.toDate().toTimeString().slice(0, 5)} · {m.source === 'mock' ? 'örnek tahmin' : 'tahmin'}
                 </Small>
               </View>
               <Text style={styles.itemKcal}>{m.totalKcal}</Text>

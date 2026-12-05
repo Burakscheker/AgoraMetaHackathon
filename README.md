@@ -1,18 +1,18 @@
 # HealthOps
 
-**Simulate before you change.** HealthOps lets you test a habit change against your own sleep and day data before you commit to it. You ask "what if I stop coffee at 14:00?" and see two futures side by side, current you and changed you, as honest ranges instead of single numbers.
+**Your health in one number.** HealthOps gives you a health score out of 1000 from a short survey (body, tobacco, lifestyle), then moves it a little every day with what you actually do: meals you photograph, sleep, steps, water, cigarettes and alcohol. One good or bad day never swings it much; habits do.
 
-Meta Hackathon 2026 · Case A2, Health and wellbeing. Habits only: no drugs, no doses, no diagnosis.
+Meta Hackathon 2026 · Case A2, Health and wellbeing. A habit score, not a diagnosis.
 
-HealthOps is a mobile app (iOS, Android and web, built with Expo) on a Firebase backend:
+HealthOps is a mobile app (iOS, Android and web, built with Expo) on Firebase, with a small API server that holds the scoring engine and the model calls:
 
-- **Today**: the what-if simulation, two futures, the bad-day reality check and a shareable "Future me" card.
-- **Lab**: caffeine kinetics, the two-process sleep model, recovery and a 14-day n-of-1 experiment.
-- **Snap**: photograph a meal or a drink and get its calories. The photo model is a placeholder for now.
-- **Feed**: the app's own social feed. Post, like, share Future me cards.
-- **Me**: points, badges, logged nights and the leaderboard. The scoring rules are placeholders for now.
+- **Skor:** the score, its two-week trend, today's status and the last day's breakdown.
+- **Öğün:** photograph a meal or a drink; the server recognizes the foods and takes the nutrition from a food table.
+- **Akış:** the app's own social feed. Post, like.
+- **Profil:** badges, sleep log, leaderboard (ranked by health score).
+- **Günü kapat:** describe your day in your own words; the server reads it, adds the day's meals and last night's sleep, and scores the day.
 
-`demo/index.html` is the original single-file concept demo. The app's formula engine reproduces it number for number (see [Engine tests](#engine-tests)).
+The app's interface is in Turkish.
 
 ## Run the mobile app
 
@@ -29,7 +29,7 @@ Scan the QR code with the camera (iOS) or the Expo Go app (Android). Press `w` i
 
 - **The phone does not connect** (common on university and event Wi-Fi, which isolates devices): run `npx expo login` once (free Expo account), then `npx expo start --tunnel`.
 - **You changed `.env`**: restart with `npx expo start -c`. Expo reads it only at start.
-- **"Try with demo data"** on the sign-in screen opens an anonymous account filled with Ece's 30 synthetic nights, so every screen has data without typing anything.
+- **"Demo ile dene"** on the sign-in screen opens an anonymous account with two weeks of nights and closed days, scored by the server, so the home screen opens with a score and a trend. Today stays open for a live check-in. It needs the server running.
 
 ## Firebase setup
 
@@ -57,37 +57,29 @@ Then in `mobile/.env` use `EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-healthops`, any 
 
 ```
 mobile/
-  src/app/          screens (Expo Router): sign-in, sign-up, (tabs)/index|lab|snap|feed|me, post/new, night/new, leaderboard
-  src/engine/       the formula engine, pure TypeScript, no React or Firebase
-  src/data/         Firestore access per collection, types.ts is the data contract
-  src/services/     ai.ts, scoring.ts, media.ts: the plug-in points for the team
-  src/lib/          Firebase init and auth
-  src/ui/           theme (colors from the demo), components, SVG charts
-  test/             golden tests: engine vs demo/index.html
+  src/app/          screens (Expo Router): sign-in, sign-up, (tabs)/index|snap|feed|me, health/setup, health/checkin, post/new, night/new, leaderboard
+  src/data/         Firestore access per collection; types.ts is the data contract
+  src/services/     health.ts (score), ai.ts (meal photo), scoring.ts (XP, badges), media.ts (photos), api.ts (server calls)
+  src/lib/          Firebase init, auth, Turkish formatting
+  src/ui/           theme, components, SVG charts
+  test/             security-rule checks against the emulators
+server/             Next.js API: scoring engine, meal photos, daily notes
 firestore.rules     who can read and write what
-demo/index.html     the original concept demo
 ```
 
-An orchestrator routes each question through specialist agents:
-
-1. **Intake**: turns the free-text question into a structured intervention (lever, new value, horizon).
-2. **Data**: cleans the nightly logs and fits the personal regression.
-3. **Evidence**: retrieves a literature prior and checks every quote verbatim against its source.
-4. **Simulation**: deterministic Bayesian and physiological models in code. The language model never produces the numbers.
-5. **Safety and explainer**: refuses drug, dose and diagnosis questions and explains results as ranges.
-
-In the app, the simulation is `mobile/src/engine`, and intake, explainer and the meal photo go through `mobile/src/services/ai.ts`.
+The language model only reads: it recognizes foods in a photo and pulls numbers out of a free-text note. Every calorie value comes from the server's food table and every score from the scoring engine, whose weights never leave the server.
 
 ### Data contract (Firestore)
 
 | Path | Contents | Who can read |
 | --- | --- | --- |
-| `users/{uid}` | display name, avatar, points, badges | every signed-in user (feed, leaderboard) |
-| `users/{uid}/settings/habits` | the person's usual day, the lab's current arm | owner |
+| `users/{uid}` | display name, avatar, health score, XP, badges | every signed-in user (feed, leaderboard) |
+| `users/{uid}/settings/health` | survey answers, daily targets | owner |
+| `users/{uid}/days/{yyyy-mm-dd}` | one closed day: inputs, day score, score before and after | owner |
 | `users/{uid}/nights/{yyyy-mm-dd}` | last caffeine, screens off, lights out, sleep, focus, energy | owner |
 | `users/{uid}/meals/{id}` | photo, items with kcal and macros, total, source (`mock`, `ai`, `manual`) | owner |
 | `users/{uid}/events/{id}` | append-only activity log for scoring | owner |
-| `posts/{id}` | author, text, photo, optional Future me card, like count | every signed-in user |
+| `posts/{id}` | author, text, photo, like count | every signed-in user |
 | `posts/{id}/likes/{uid}` | one like per person | every signed-in user |
 
 Types: [`mobile/src/data/types.ts`](mobile/src/data/types.ts). Clock times are hours since the previous midnight, so 24.5 is 00:30. The rules keep each post's like count equal to its like documents.
@@ -97,9 +89,8 @@ Types: [`mobile/src/data/types.ts`](mobile/src/data/types.ts). Clock times are h
 [`server/`](server/README.md) is a Next.js app that only serves an API. Every route needs the signed-in user's Firebase ID token, which the app sends; model calls are capped at 20 a minute per user. Routes:
 
 - `POST /api/meal-estimate`: the vision model picks foods and portions from a fixed food table, and the nutrition values come from the table, not the model. Location and device metadata are stripped from the photo first.
-- `POST /api/whatif-parse` and `POST /api/explain`: intake and explanation for the Today simulation.
 - `POST /api/log-parse`: a free-text daily note to sleep, activity, water, tobacco and alcohol, with personal identifiers masked first.
-- `POST /api/score/initial` and `POST /api/score/day`: the health score engine in `lib/scoring`. The sign-up survey (body, tobacco, six lifestyle questions) gives the starting score out of 1000; each daily check-in (a free-text note read by `/api/log-parse`, plus the day's Snap meals and last night's sleep) gives a day score, and the overall score moves 7% of the way towards it. The weights stay on the server; only scores leave it.
+- `POST /api/score/initial` and `POST /api/score/day`: the health score engine in `lib/scoring`. The sign-up survey (body, tobacco, six lifestyle questions) gives the starting score out of 1000; each daily check-in (a free-text note read by `/api/log-parse`, plus the day's photographed meals and last night's sleep) gives a day score, and the overall score moves 7% of the way towards it. The weights stay on the server; only scores leave it.
 
 ```bash
 cd server
@@ -110,66 +101,29 @@ npx next dev -p 8787 -H 0.0.0.0
 
 Then set `EXPO_PUBLIC_AI_URL=http://<laptop IP>:8787` in `mobile/.env` and restart Expo with `npx expo start -c`. Without it, the app falls back to an offline mock. With the emulators, also set `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` and `FIREBASE_PROJECT_ID=demo-healthops` in `server/.env.local`.
 
-### For the AI team
-
-Everything the app asks a language model goes through [`mobile/src/services/ai.ts`](mobile/src/services/ai.ts). It runs an offline mock until `EXPO_PUBLIC_AI_URL` is set in `mobile/.env`. Then the app calls the server with this JSON contract (plus `Authorization: Bearer <Firebase ID token>`), so the model and its API key stay on the server, never in the app:
-
-| Endpoint | Request | Response |
-| --- | --- | --- |
-| `POST /api/meal-estimate` | `{ "image": "<base64 JPEG, under 300 KB>", "mimeType": "image/jpeg" }` | `{ "items": [{ "name", "kcal", "protein", "carbs", "fat" }], "totalKcal", "confidence": "low" \| "medium" \| "high", "model", "note"? }` |
-| `POST /api/whatif-parse` | `{ "question": "What if I stop coffee at 14:00?", "current": { "c": 17.2, "s": 24.4, "r": 0.93, "h": 3650 } }` | `{ "lever": { "c", "s", "r", "h" }, "refused"?: "polite refusal for drug, dose or diagnosis questions" }` |
-| `POST /api/explain` | `{ "question", "summary": { "perNightMin", "medianMin", "total", "focusHours", "energy" } }` | `{ "text": "one or two sentences, in ranges" }` |
-
-Lever fields: `c` last caffeine and `s` screens off (clock hours), `r` bedtime spread (± hours), `h` horizon in days (14, 365 or 3650). Grams for macros. The Cloud Functions route needs the Blaze plan; any free host that can hold the key works (for example a small Node or Python service).
-
 ### Health score in the app
 
 Me → **Get my health score** runs the survey (`mobile/src/app/health/setup.tsx`); **Daily check-in** closes the day (`health/checkin.tsx`). `mobile/src/services/health.ts` gathers the inputs and stores the result: the score on the public profile (the leaderboard ranks it), the survey in `users/{uid}/settings/health`, each closed day in `users/{uid}/days/{date}`.
 
 ### XP and badges
 
-Screens call `recordActivity(uid, { type, meta })` from [`mobile/src/services/scoring.ts`](mobile/src/services/scoring.ts) when something happens: `simulation_run`, `night_logged`, `meal_logged`, `post_created`, `post_liked`, `card_shared`, `experiment_run`. It logs the event to `users/{uid}/events`, adds points to the profile and returns any badges earned just now. The `POINTS` table (XP) and the five `BADGES` from the demo live there: change that file, not the screens. Points are written by the client, which is fine for a demo; server-side scoring would need Cloud Functions.
-
-## What the lab simulates
-
-| Panel | Model | Source |
-| --- | --- | --- |
-| Caffeine in the body | One-compartment oral PK, ka 4/h, Vd 0.6 L/kg, half-life 5 h (adjustable 2 to 10 h) | Nehlig, Pharmacological Reviews, 2018 |
-| Caffeine and sleep | Effective sleep pressure S − 0.011·C (assumed size) | Drake et al., J Clin Sleep Med, 2013 |
-| Sleep pressure and body clock | Two-process model, τr 18.2 h, τd 4.2 h, H0 0.67, L0 0.17, amplitude 0.12 | Borbély, 1982; Daan, Beersma and Borbély, Am J Physiol, 1984 |
-| Evening screens, morning light | Clock delay and advance (assumed sizes) | Chang et al., PNAS, 2015; Khalsa et al., J Physiol, 2003 |
-| Focus and energy | Three-process alertness with sleep inertia | Åkerstedt and Folkard, Chronobiology International, 1997 |
-| Recovery | Rolling sleep debt, resting heart rate, HRV (assumed sizes) | Direction from sleep-restriction studies |
-| Experiment | Two arms × 14 nights with nightly noise, Welch 95% interval, Cohen's d | Standard n-of-1 analysis |
-
-Links marked "assumed" use our own calibration: the direction comes from the literature, the size is a demo estimate. The what-if simulation uses a conjugate Normal Bayesian update (literature prior down-weighted with a power prior a0 = 0.3, plus a regression on the person's nights) and draws 400 posterior samples. Not medical advice.
-
-## Engine tests
-
-`mobile/scripts/golden.mjs` runs the demo page's own formulas, copied verbatim, and writes reference numbers to `mobile/test/golden.json`. The tests check that the app's engine reproduces them within 1e-9: Ece's nights, the regressions and posteriors, four what-if scenarios, the question parser, the two-process runs, the 14-day experiment and the ten-year projection.
-
-```bash
-cd mobile
-npm test            # golden tests (Node 23.6 or newer runs the TypeScript engine directly)
-npm run typecheck
-npm run lint
-```
+Screens call `recordActivity(uid, { type, meta })` from [`mobile/src/services/scoring.ts`](mobile/src/services/scoring.ts) when something happens: `survey_done`, `checkin_done`, `night_logged`, `meal_logged`, `post_created`, `post_liked`. It logs the event to `users/{uid}/events`, adds points to the profile and returns any badges earned just now. The `POINTS` table (XP) and the `BADGES` live there: change that file, not the screens. Points are written by the client, which is fine for a demo; server-side scoring would need Cloud Functions.
 
 ## Model Usage
 
-- **Model:** Meta Muse Glimmer 30B (open weights, Apache 2.0).
-- **Role in the product:** the orchestrator, intake (question parsing), evidence retrieval and quote checking, the plain-language explainer, and the meal photo estimate (Glimmer reads images).
-- **What it does not do:** it does not compute any simulation number. Every figure on Today and in the Lab comes from the code models listed above.
-- **In this build:** we do not have Muse Glimmer access yet, so `server/` runs open-weight stand-ins on Groq: `qwen/qwen3.8-27b` reads the meal photos and `openai/gpt-oss-120b` parses questions and daily notes (strict JSON schema) and writes the explanation. The server already targets Glimmer on OpenRouter: an `sk-or-` key in `server/.env.local` switches to it. Without the service, the app uses the demo's rule-based parser and a fixed, labeled meal estimate.
+- **Model:** Meta Muse Glimmer 30B (open weights) is the target, through OpenRouter.
+- **Role in the product:** reading. It recognizes foods and portions in a meal photo (Glimmer reads images) and turns a free-text daily note into sleep, steps, water, tobacco and alcohol values, with follow-up questions for what is missing.
+- **What it does not do:** it produces no number the user sees as a result. Nutrition values come from the food table in `server/lib/foods`, and the health score from the engine in `server/lib/scoring`. Personal identifiers are masked and photo metadata is stripped before anything reaches the model.
+- **In this build:** we do not have Glimmer access yet, so the server runs open-weight stand-ins on Groq: `qwen/qwen3.8-27b` for photos and `openai/gpt-oss-120b` for notes, both with a strict JSON schema. An `sk-or-` key in `server/.env.local` switches to Glimmer.
 
 ## Repository layout
 
 ```
 README.md               this file
 mobile/                 the Expo app (see Architecture)
-server/                 API server: meal photos, question intake, daily notes, health score engine
+server/                 API server: health score engine, meal photos, daily notes
 firestore.rules         Firestore security rules
 firebase.json           Firebase CLI config (rules and indexes)
 firestore.indexes.json  no composite indexes needed yet
-demo/index.html         the original concept demo, one self-contained file
+demo/index.html         an earlier concept (sleep simulation), not part of the app
 ```

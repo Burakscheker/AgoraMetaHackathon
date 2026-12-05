@@ -14,23 +14,19 @@ export default function TabsLayout() {
       }}>
       <Tabs.Screen
         name="index"
-        options={{ title: 'Today', tabBarIcon: ({ color }) => <Icon name={{ ios: 'moon.zzz', android: 'bedtime', web: 'bedtime' }} color={color} /> }}
-      />
-      <Tabs.Screen
-        name="lab"
-        options={{ title: 'Lab', tabBarIcon: ({ color }) => <Icon name={{ ios: 'flask', android: 'science', web: 'science' }} color={color} /> }}
+        options={{ title: 'Skor', tabBarIcon: ({ color }) => <Icon name={{ ios: 'heart.text.square', android: 'monitor_heart', web: 'monitor_heart' }} color={color} /> }}
       />
       <Tabs.Screen
         name="snap"
-        options={{ title: 'Snap', tabBarIcon: ({ color }) => <Icon name={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} color={color} /> }}
+        options={{ title: 'Öğün', tabBarIcon: ({ color }) => <Icon name={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} color={color} /> }}
       />
       <Tabs.Screen
         name="feed"
-        options={{ title: 'Feed', tabBarIcon: ({ color }) => <Icon name={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }} color={color} /> }}
+        options={{ title: 'Akış', tabBarIcon: ({ color }) => <Icon name={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }} color={color} /> }}
       />
       <Tabs.Screen
         name="me"
-        options={{ title: 'Me', tabBarIcon: ({ color }) => <Icon name={{ ios: 'person.crop.circle', android: 'person', web: 'person' }} color={color} /> }}
+        options={{ title: 'Profil', tabBarIcon: ({ color }) => <Icon name={{ ios: 'person.crop.circle', android: 'person', web: 'person' }} color={color} /> }}
       />
     </Tabs>
   );

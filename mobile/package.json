@@ -45,8 +45,6 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.mjs",
-    "golden": "node scripts/golden.mjs test/golden.json",
     "typecheck": "tsc --noEmit",
     "test:rules": "node test/rules.emulator.mjs"
   },

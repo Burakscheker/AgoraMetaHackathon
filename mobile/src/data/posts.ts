@@ -16,7 +16,7 @@ import { db } from '@/lib/firebase';
 
 import type { Subscribe } from './useLive';
 import { withId } from './types';
-import type { FutureCard, PostDoc, WithId } from './types';
+import type { PostDoc, WithId } from './types';
 
 const postsCol = collection(db, 'posts');
 const likeDoc = (postId: string, uid: string) => doc(db, 'posts', postId, 'likes', uid);
@@ -39,7 +39,7 @@ export interface Author {
 
 export async function createPost(
   author: Author,
-  input: { text: string; image: string | null; card: FutureCard | null },
+  input: { text: string; image: string | null },
 ): Promise<void> {
   await addDoc(postsCol, {
     authorId: author.uid,
@@ -47,7 +47,6 @@ export async function createPost(
     authorAvatar: author.avatar,
     text: input.text.trim().slice(0, MAX_POST_LENGTH),
     image: input.image,
-    card: input.card,
     likeCount: 0,
     createdAt: serverTimestamp(),
   });

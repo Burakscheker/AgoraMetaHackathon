@@ -1,427 +1,175 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { FutureCardView } from '@/components/FutureCardView';
-import type { FutureCard } from '@/data/types';
-import {
-  agentTrace,
-  applySuggestion,
-  CHIPS,
-  defaultLever,
-  describeLever,
-  DISCLAIMER,
-  dur,
-  fx,
-  hm,
-  HORIZONS,
-  LEVER_RANGES,
-  METRICS,
-  MIN_NIGHTS,
-  rankChanges,
-  realityCheck,
-  sg,
-  simulateWhatIf,
-  sleepLevel,
-  summarize,
-} from '@/engine';
-import type { Lever, Metric, Night, PersonalModel, WhatIfRun, WhatIfSummary } from '@/engine';
-import { usePersonalModel } from '@/hooks/usePersonalModel';
+import { DayItems } from '@/components/DayItems';
+import { watchTodayMeals } from '@/data/meals';
+import { isoDate, watchNights } from '@/data/nights';
+import type { HealthSetupDoc } from '@/data/types';
+import { useLive } from '@/data/useLive';
 import { useSignedIn } from '@/lib/auth';
-import { friendlyError } from '@/lib/errors';
-import { ai, aiMode } from '@/services/ai';
-import { recordActivity } from '@/services/scoring';
-import type { ActivityMeta } from '@/services/scoring';
-import { FanChart, Sparkline } from '@/ui/charts';
-import { Body, Card, Ghost, H1, H3, LabeledSlider, Mono, Notice, Pill, Row, Screen, Segmented, Small, Stat, Step, useFlash } from '@/ui/components';
-import { C, MONO, S } from '@/ui/theme';
+import { dur, hm, shortDate } from '@/lib/format';
+import { getHealthSetup, todayId, watchDays } from '@/services/health';
+import { LineChart } from '@/ui/charts';
+import { Card, Ghost, H3, Mono, Pill, Row, Screen, Small } from '@/ui/components';
+import { C, S } from '@/ui/theme';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const asDate = (iso: string) => new Date(`${iso}T12:00:00`);
+/** A word for the score band, so the number reads at a glance. */
+function band(score: number): string {
+  if (score >= 800) return 'Çok iyi';
+  if (score >= 650) return 'İyi';
+  if (score >= 500) return 'Orta';
+  if (score >= 350) return 'Gelişmeli';
+  return 'Düşük';
+}
 
-export default function TodayScreen() {
+/** Home: the health score, its trend, and what is left to do today. */
+export default function ScoreScreen() {
   const router = useRouter();
-  const { uid, profile } = useSignedIn();
-  const { model, nights, dates, usingPersona, logged } = usePersonalModel(uid);
+  const { uid, profile, author } = useSignedIn();
+  const days = useLive(uid, watchDays(uid), []);
+  const meals = useLive(uid, watchTodayMeals(uid), []);
+  const nights = useLive(uid, watchNights(uid), []);
+  const [setup, setSetup] = useState<HealthSetupDoc | null>(null);
 
-  const [picked, setPicked] = useState<Lever | null>(null);
-  const lever = useMemo(() => picked ?? defaultLever(model), [picked, model]);
-  const run = useMemo(() => simulateWhatIf(model, lever), [model, lever]);
-  const summary = useMemo(() => summarize(run), [run]);
-
-  const [metric, setMetric] = useState<Metric>('sl');
-  const [question, setQuestion] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [explanation, setExplanation] = useState<string | null>(null);
-  const [flashNode, flash] = useFlash();
-
+  const score = profile?.healthScore;
   useEffect(() => {
-    let live = true;
-    ai.explain(describeLever(model, lever), summary).then(
-      (text) => live && setExplanation(text),
-      () => live && setExplanation(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [model, lever, summary]);
+    if (score !== undefined) getHealthSetup(uid).then(setSetup, () => undefined);
+  }, [uid, score]);
 
-  const score = async (meta: ActivityMeta) => {
-    try {
-      const fresh = await recordActivity(uid, { type: 'simulation_run', meta }, profile?.badges ?? []);
-      if (fresh.length) flash((fresh.length > 1 ? 'Badges earned: ' : 'Badge earned: ') + fresh.join(', '));
-    } catch (e) {
-      flash(friendlyError(e));
-    }
-  };
-
-  const ask = async (q: string) => {
-    const text = q.trim();
-    if (!text) return;
-    setAsking(true);
-    setRefusal(null);
-    try {
-      const res = await ai.parseWhatIf(text, lever);
-      if (res.refused) {
-        setRefusal(res.refused);
-        return;
-      }
-      setPicked(res.lever);
-      void score({ horizon: res.lever.h, source: 'question' });
-    } catch (e) {
-      setRefusal(friendlyError(e));
-    } finally {
-      setAsking(false);
-    }
-  };
-
-  const patch = (p: Partial<Lever>) => setPicked({ ...lever, ...p });
-  const card = futureCard(model, run, summary, lever);
-  const year = new Date().getFullYear();
-  const horizon = HORIZONS.find((h) => h.days === lever.h)?.label ?? '';
-
-  const dataRows: [string, number[], string][] = [
-    ['Sleep', nights.map((d) => d.sl), dur(model.base.sl).replace(' min', 'm').replace(' h ', 'h ')],
-    ['Last caffeine', nights.map((d) => -d.c), hm(model.base.c)],
-    ['Screen off', nights.map((d) => -d.s), hm(model.base.s)],
-    ['Focus', nights.map((d) => d.fo), fx(model.base.fo) + ' h'],
-    ['Energy', nights.map((d) => d.en), Math.round(model.base.en) + '/100'],
-  ];
-
-  return (
-    <View style={{ flex: 1 }}>
+  if (score === undefined) {
+    return (
       <Screen>
-        <View style={{ gap: 6 }}>
-          <Mono>Today</Mono>
-          <H1>What if you repeated today for 10 years?</H1>
-          <Small>
-            {profile?.persona === 'ece'
-              ? 'Ece, 26, product designer · 30 synthetic nights'
-              : usingPersona
-                ? `Running on Ece’s synthetic nights until you log ${MIN_NIGHTS} of your own (${logged} so far).`
-                : `Your last ${nights.length} logged nights.`}
-          </Small>
-        </View>
-
+        <Mono>Sağlık skoru</Mono>
+        <Text style={styles.hello}>Merhaba {author.displayName.split(' ')[0]}</Text>
         <Card>
-          <Step n="01" title="Your data" />
-          {dataRows.map(([label, values, value]) => (
-            <Row key={label} gap={S.md}>
-              <Small style={{ width: 96 }}>{label}</Small>
-              <Sparkline values={values} />
-              <Text style={styles.sparkValue}>{value}</Text>
-            </Row>
-          ))}
+          <H3>Skorunu öğren</H3>
+          <Small>İki dakikalık anket: vücut, sigara ve yaşam tarzı. Sonra her gün öğünlerin, uykun, adımların, suyun, sigara ve alkolle skorun yavaş yavaş değişir.</Small>
+          <Pill label="Ankete başla" onPress={() => router.push('/health/setup')} />
         </Card>
-
-        <Card>
-          <Step n="02" title="What if?" />
-          <Row>
-            <TextInput
-              style={styles.ask}
-              value={question}
-              onChangeText={setQuestion}
-              placeholder="e.g. What if I stop coffee at 14:00?"
-              placeholderTextColor={C.faint}
-              returnKeyType="go"
-              onSubmitEditing={() => ask(question)}
-            />
-            <Pill label="Ask" onPress={() => ask(question)} loading={asking} style={{ paddingHorizontal: 18 }} />
-          </Row>
-          <Row style={{ flexWrap: 'wrap' }}>
-            {CHIPS.map((c) => (
-              <Ghost
-                key={c}
-                small
-                label={c}
-                onPress={() => {
-                  setQuestion(c);
-                  void ask(c);
-                }}
-              />
-            ))}
-          </Row>
-          {refusal && <Notice tone="error">{refusal}</Notice>}
-          <LabeledSlider {...LEVER_RANGES.c} hint={`now avg ${hm(model.base.c)}`} value={lever.c} format={hm} onCommit={(c) => patch({ c })} />
-          <LabeledSlider {...LEVER_RANGES.s} hint={`now avg ${hm(model.base.s)}`} value={lever.s} format={hm} onCommit={(s) => patch({ s })} />
-          <LabeledSlider
-            {...LEVER_RANGES.r}
-            hint={`now ±${Math.round(model.base.sd * 60)} min`}
-            value={lever.r}
-            format={(v) => '±' + Math.round(v * 60) + ' min'}
-            onCommit={(r) => patch({ r })}
-          />
-          <Small>Horizon</Small>
-          <Segmented
-            options={HORIZONS.map((h) => ({ value: h.days, label: h.label }))}
-            value={lever.h}
-            onChange={(h) => {
-              patch({ h });
-              void score({ horizon: h, source: 'horizon' });
-            }}
-          />
-        </Card>
-
-        <Card>
-          <Step n="03" title="Two futures" />
-          <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-            <View>
-              <Small>Projection reaches</Small>
-              <Text style={styles.year}>{lever.h === 3650 ? year + 10 : lever.h === 365 ? 'month 12' : 'day 14'}</Text>
-            </View>
-            <Segmented options={METRICS.map((m) => ({ value: m.key, label: m.label }))} value={metric} onChange={setMetric} />
-          </Row>
-          <Twin title="Current you" subtitle="If you repeat today as it is" color={C.now}>
-            <FanChart run={run} metric={metric} timeline="now" baseline={model.base[metric]} />
-          </Twin>
-          <Twin title="Changed you" subtitle="If you keep the one change" color={C.acc}>
-            <FanChart run={run} metric={metric} timeline="neu" baseline={model.base[metric]} />
-          </Twin>
-          <Small>Dark band: the middle 50% of outcomes. Light cloud: 80%. The cloud widens over time because the future is less certain than today.</Small>
-          <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start' }} gap={S.lg}>
-            <Stat accent value={`${Math.round(summary.perNightMin[0])} to ${Math.round(summary.perNightMin[1])} min`} label="extra sleep per night" />
-            <Stat value={totalText(summary)} label={`total extra sleep over ${horizon}`} />
-            <Stat value={`${Math.round(summary.focusHours[0])}–${Math.round(summary.focusHours[1])} h`} label="extra focus hours (workdays)" />
-            <Stat value={`${sg(Math.round(summary.energy[0]))} to ${sg(Math.round(summary.energy[1]))}`} label="energy score, out of 100" />
-          </Row>
-          {explanation && <Body>{explanation}</Body>}
-          <View style={styles.trace}>
-            <Small style={{ color: C.ink, fontWeight: '500' }}>Agent trace</Small>
-            {agentTrace(model, lever).map(([agent, text]) => (
-              <Row key={agent} gap={S.sm} style={{ alignItems: 'flex-start' }}>
-                <Mono style={{ width: 112, lineHeight: 20 }}>{agent}</Mono>
-                <Small style={{ flex: 1, color: C.ink }}>{text}</Small>
-              </Row>
-            ))}
-            <Small style={{ fontSize: 12 }}>
-              {aiMode === 'mock'
-                ? 'Demo: the question is parsed by rules on the phone; in the product the intake agent runs on Muse Glimmer.'
-                : 'The question was parsed by the AI service. Every number above comes from code.'}
-            </Small>
-          </View>
-        </Card>
-
-        <Card>
-          <Step n="04" title="Future me card" />
-          <FutureCardView card={card} />
-          <Small>Levels and ranges, not health promises. The card follows the scenario above.</Small>
-          <Pill label="Share to feed" onPress={() => router.push({ pathname: '/post/new', params: { card: JSON.stringify(card) } })} />
-        </Card>
-
-        <RealityCheck
-          model={model}
-          nights={nights}
-          dates={dates}
-          onApply={(key) => {
-            patch(applySuggestion(lever, key));
-            void score({ horizon: lever.h, source: 'reality_check' });
-            flash('Applied to the simulation above');
-          }}
-        />
-
-        <Card>
-          <H3>Which single change gains you the most sleep?</H3>
-          <Small>Extra sleep per night, posterior median</Small>
-          <RankBars model={model} />
-          <View style={{ gap: 6 }}>
-            {(['c', 's', 'd'] as const).map((k) => {
-              const p = model.P[k];
-              const name = { c: 'Caffeine', s: 'Screen', d: 'Bedtime spread' }[k];
-              return (
-                <Small key={k}>
-                  <Text style={{ color: C.ink, fontFamily: MONO }}>
-                    {fx(p.m, 2)} ± {fx(p.s, 2)}
-                  </Text>
-                  {`  ${name}: prior ${fx(p.mu, 2)}, your data ${fx(p.bh, 2)} · h sleep / h`}
-                </Small>
-              );
-            })}
-          </View>
-          <Small>Literature first, then you: priors are down-weighted with a₀ = 0.3, so your own nights get a real say.</Small>
-        </Card>
-
-        <Small>{DISCLAIMER}</Small>
+        <Small>Alışkanlık skoru, tanı değildir. Tıbbi tavsiye değildir.</Small>
       </Screen>
-      {flashNode}
-    </View>
-  );
-}
+    );
+  }
 
-function Twin({ title, subtitle, color, children }: { title: string; subtitle: string; color: string; children: ReactNode }) {
+  const history = days.data;
+  const today = todayId();
+  const closedToday = history.find((d) => d.date === today);
+  const lastDay = history[history.length - 1];
+  const weekAgo = history.length >= 8 ? history[history.length - 8].scoreAfter : history[0]?.scoreBefore;
+  const delta = weekAgo !== undefined ? score - weekAgo : undefined;
+
+  const points: [number, number][] = history.map((d, i) => [i, d.scoreAfter]);
+  if (history.length && !closedToday) points.push([history.length, score]);
+  const lo = Math.min(...points.map((p) => p[1]), score),
+    hi = Math.max(...points.map((p) => p[1]), score);
+  const pad = Math.max(10, (hi - lo) * 0.25);
+  const yLo = Math.floor((lo - pad) / 10) * 10,
+    yHi = Math.ceil((hi + pad) / 10) * 10;
+
+  const kcal = meals.data.reduce((s, m) => s + m.totalKcal, 0);
+  const kcalTarget = setup?.targets.kcal;
+  const yesterday = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return isoDate(d);
+  })();
+  const lastNight = nights.data.find((n) => n.date === yesterday);
+
   return (
-    <View style={{ gap: 2 }}>
-      <Row gap={8}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-        <H3 style={{ fontSize: 17 }}>{title}</H3>
-      </Row>
-      <Small>{subtitle}</Small>
-      {children}
-    </View>
-  );
-}
+    <Screen>
+      <View style={{ gap: 4 }}>
+        <Mono>Sağlık skoru</Mono>
+        <Text style={styles.hello}>Merhaba {author.displayName.split(' ')[0]}</Text>
+      </View>
 
-function totalText(s: WhatIfSummary): string {
-  return `${Math.round(s.total.lo)}–${Math.round(s.total.hi)} ${s.total.unit}`;
-}
-
-function futureCard(m: PersonalModel, run: WhatIfRun, s: WhatIfSummary, lever: Lever): FutureCard {
-  const level = sleepLevel(m, run);
-  const year = new Date().getFullYear();
-  const change = describeLever(m, lever);
-  return {
-    year: lever.h === 3650 ? String(year + 10) : lever.h === 365 ? String(year + 1) : '+2 weeks',
-    level: level.name,
-    levelScore: level.score,
-    perNight: `+${Math.round(Math.max(0, s.perNightMin[0]))}–${Math.round(s.perNightMin[1])} min`,
-    total: totalText(s),
-    energy: `${sg(Math.round(s.energy[0]))}–${Math.round(s.energy[1])}`,
-    change: change === 'What if I change nothing?' ? 'no change' : 'one change: ' + change.replace('What if: ', '').replace(/\?$/, ''),
-  };
-}
-
-function RankBars({ model }: { model: PersonalModel }) {
-  const rows = rankChanges(model);
-  const max = Math.max(...rows.map((r) => r.minutes), 1);
-  return (
-    <View style={{ gap: 8 }}>
-      {rows.map((r) => (
-        <Row key={r.label} gap={S.sm}>
-          <Small style={{ width: 150, color: C.ink }}>{r.label}</Small>
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${Math.max(2, (r.minutes / max) * 100)}%` }]} />
-          </View>
-          <Text style={styles.rankValue}>
-            {r.minutes >= 0 ? '+' : '−'}
-            {Math.abs(Math.round(r.minutes))} min
-          </Text>
+      <Card style={styles.scoreCard}>
+        <Row style={{ alignItems: 'flex-end', gap: S.sm }}>
+          <Text style={styles.score}>{Math.round(score)}</Text>
+          <Text style={styles.outOf}>/ 1000</Text>
         </Row>
-      ))}
-    </View>
-  );
-}
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Text style={styles.band}>{band(score)}</Text>
+          {delta !== undefined && (
+            <Text style={[styles.delta, { color: delta >= 0 ? C.acc : C.mute }]}>
+              {delta >= 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(1)} son 7 gün
+            </Text>
+          )}
+        </Row>
+        {points.length >= 2 && (
+          <LineChart
+            series={[{ points, color: C.acc, width: 2.4, dot: true }]}
+            x={[0, points.length - 1]}
+            y={[yLo, yHi]}
+            xTicks={[
+              [0, shortDate(history[0].date)],
+              [points.length - 1, 'bugün'],
+            ]}
+            yTicks={[
+              [yLo, String(yLo)],
+              [yHi, String(yHi)],
+            ]}
+            height={140}
+            left={38}
+          />
+        )}
+        <Small>Skor her gün o günün puanına doğru küçük bir adım atar; tek bir iyi ya da kötü gün onu çok oynatmaz.</Small>
+      </Card>
 
-/** The demo's "Bad day? Reality check": tap a night, see the single change that would have helped most. */
-function RealityCheck({ model, nights, dates, onApply }: { model: PersonalModel; nights: Night[]; dates: string[]; onApply: (key: 'c' | 's' | 'r') => void }) {
-  const last = nights.length - 1;
-  const [sel, setSel] = useState(last);
-  const [fix, setFix] = useState(false);
-  const i = Math.min(sel, last);
-  const d = nights[i];
-  const rc = realityCheck(model, d);
-  const from = Math.max(0, nights.length - 14);
-  const label = (k: number) => {
-    if (k === last) return 'last night';
-    const dt = asDate(dates[k]);
-    return `${WEEKDAYS[dt.getDay()]} ${MONTHS[dt.getMonth()]} ${dt.getDate()}`;
-  };
-
-  return (
-    <Card>
-      <H3>Bad day? Reality check.</H3>
-      <Small>The last 14 days. Black bars are under 6 hours of sleep, red ones over 7. Tap a day.</Small>
-      <Row gap={4} style={{ height: 96, alignItems: 'flex-end' }}>
-        {nights.slice(from).map((n, j) => {
-          const k = from + j;
-          return (
-            <Pressable
-              key={k}
-              accessibilityLabel={`${label(k)}: ${dur(n.sl)} sleep`}
-              onPress={() => {
-                setSel(k);
-                setFix(false);
-              }}
-              style={[styles.day, k === i && styles.daySelected]}>
-              <View style={{ flex: 1, justifyContent: 'flex-end', width: '100%' }}>
-                <View
-                  style={{
-                    height: `${Math.max(4, ((n.sl - 3.5) / 5.5) * 100)}%` as `${number}%`,
-                    backgroundColor: n.sl < 6 ? C.ink : n.sl >= 7 ? C.acc : C.faint,
-                    borderRadius: 2,
-                  }}
-                />
-              </View>
-              <Text style={styles.dayLabel}>{k === last ? 'Last' : WEEKDAYS[asDate(dates[k]).getDay()]}</Text>
-            </Pressable>
-          );
-        })}
-      </Row>
-
-      <View style={styles.panel}>
-        <H3>{rc.bad ? 'Reality check' : d.sl >= 7 ? 'Good day.' : 'Not bad.'}</H3>
-        <Small>
-          {label(i)} · sleep {dur(d.sl)} · caffeine {hm(d.c)} · screen {hm(d.s)} · bed {hm(d.b)}
-        </Small>
-        {!rc.bad ? (
-          <Body>{d.sl >= 7 ? 'This night is you at your best. Share it with a Future me card.' : `An average day. Biggest lever: ${rc.best.toLowerCase()}.`}</Body>
+      <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <H3>Bugün</H3>
+          {closedToday && <Mono>Kapandı · {Math.round(closedToday.dayScore)} puan</Mono>}
+        </Row>
+        {closedToday ? (
+          <DayItems items={closedToday.items} />
         ) : (
           <>
-            <Body>
-              {fix
-                ? `Biggest single lever: ${rc.best.toLowerCase()}. That night you would have slept roughly ${Math.round(rc.gl * 60)}–${Math.round(rc.gh * 60)} min longer.`
-                : 'Rough night. It happens. Which single change would have made the biggest difference?'}
-            </Body>
-            <Bar name="Sleep" v={d.sl} lo={d.sl + rc.gl} hi={d.sl + rc.gh} max={9} fix={fix} unit={(v) => fx(v) + ' h'} />
-            <Bar name="Focus" v={d.fo} lo={rc.focus[0]} hi={rc.focus[1]} max={6} fix={fix} unit={(v) => fx(v) + ' h'} />
-            <Bar name="Energy" v={d.en} lo={rc.energy[0]} hi={rc.energy[1]} max={100} fix={fix} unit={(v) => String(Math.round(v))} />
-            <Small>{fix ? 'Black line: what happened. Red box: likely range with one change (80%).' : 'The black line is what actually happened that day.'}</Small>
-            {fix ? <Ghost label="Take this to the simulation ↗" onPress={() => onApply(rc.key)} /> : <Pill label="Change just one thing?" onPress={() => setFix(true)} />}
+            <Row style={styles.todayRow}>
+              <Small style={styles.todayLabel}>Öğünler</Small>
+              <Small style={styles.todayValue}>
+                {meals.data.length ? `${meals.data.length} öğün · ${kcal} kcal${kcalTarget ? ` / ${kcalTarget}` : ''}` : 'henüz yok'}
+              </Small>
+            </Row>
+            <Row style={styles.todayRow}>
+              <Small style={styles.todayLabel}>Dün gece</Small>
+              <Small style={styles.todayValue}>{lastNight ? `${dur(lastNight.sleepHours)}, yatış ${hm(lastNight.bedtime)}` : 'kayıt yok'}</Small>
+            </Row>
+            <Pill label="Günü kapat" onPress={() => router.push('/health/checkin')} />
+            <Row style={{ flexWrap: 'wrap' }}>
+              <Ghost small label="Öğün fotoğrafı" onPress={() => router.push('/snap')} />
+              <Ghost small label="Gece kaydet" onPress={() => router.push('/night/new')} />
+            </Row>
           </>
         )}
-      </View>
-    </Card>
-  );
-}
+      </Card>
 
-function Bar({ name, v, lo, hi, max, fix, unit }: { name: string; v: number; lo: number; hi: number; max: number; fix: boolean; unit: (v: number) => string }) {
-  const p = (x: number) => `${Math.min(100, Math.max(0, (x / max) * 100))}%` as `${number}%`;
-  return (
-    <Row gap={S.sm}>
-      <Small style={{ width: 56, color: C.ink }}>{name}</Small>
-      <View style={styles.barTrack}>
-        <View style={[styles.barValue, { width: p(v) }]} />
-        {fix && <View style={[styles.barRange, { left: p(lo), width: `${Math.max(1, ((hi - lo) / max) * 100)}%` as `${number}%` }]} />}
-      </View>
-      <Text style={styles.rankValue}>{fix ? `${unit(lo)}–${unit(hi)}` : unit(v)}</Text>
-    </Row>
+      {lastDay && lastDay.date !== today && (
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <H3>Son gün</H3>
+            <Small>
+              {shortDate(lastDay.date)} · {Math.round(lastDay.dayScore)} puan
+            </Small>
+          </Row>
+          <DayItems items={lastDay.items} />
+          <Small>Girilmeyen kalemler mevcut seviyenden sayılır: atlamak ne puan kazandırır ne kaybettirir.</Small>
+        </Card>
+      )}
+
+      <Small>Alışkanlık skoru, tanı değildir. Tıbbi tavsiye değildir.</Small>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  sparkValue: { width: 64, textAlign: 'right', fontSize: 14, color: C.ink, fontVariant: ['tabular-nums'] },
-  ask: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingHorizontal: S.lg, minHeight: 46, fontSize: 15, color: C.ink },
-  year: { fontSize: 34, lineHeight: 38, letterSpacing: -1, color: C.ink },
-  trace: { borderTopWidth: 1, borderTopColor: C.line, paddingTop: S.md, gap: 6 },
-  track: { flex: 1, height: 8, backgroundColor: C.soft, borderRadius: 4, overflow: 'hidden' },
-  fill: { height: 8, backgroundColor: C.acc, borderRadius: 4 },
-  rankValue: { minWidth: 64, textAlign: 'right', fontSize: 13, color: C.ink, fontVariant: ['tabular-nums'] },
-  day: { flex: 1, height: '100%', alignItems: 'center', gap: 4, paddingTop: 4, borderRadius: 4 },
-  daySelected: { backgroundColor: C.soft },
-  dayLabel: { fontSize: 10, color: C.mute },
-  panel: { borderTopWidth: 1, borderTopColor: C.line, paddingTop: S.md, gap: S.sm },
-  barTrack: { flex: 1, height: 14, backgroundColor: C.soft, borderRadius: 3, overflow: 'hidden', justifyContent: 'center' },
-  barValue: { position: 'absolute', left: 0, top: 6, height: 2, backgroundColor: C.ink },
-  barRange: { position: 'absolute', top: 0, bottom: 0, backgroundColor: C.acc, opacity: 0.35 },
+  hello: { fontSize: 26, color: C.ink, letterSpacing: -0.6 },
+  scoreCard: { gap: S.sm },
+  score: { fontSize: 96, lineHeight: 100, letterSpacing: -4, color: C.acc, fontVariant: ['tabular-nums'] },
+  outOf: { fontSize: 20, color: C.mute, marginBottom: 14 },
+  band: { fontSize: 20, color: C.ink },
+  delta: { fontSize: 14, fontVariant: ['tabular-nums'] },
+  todayRow: { justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: C.line, paddingTop: S.sm },
+  todayLabel: { color: C.ink },
+  todayValue: { textAlign: 'right', flexShrink: 1 },
 });

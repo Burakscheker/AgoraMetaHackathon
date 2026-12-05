@@ -26,9 +26,9 @@ export default function SignUpScreen() {
     <Screen edges={[]}>
       {error && <Notice tone="error">{error}</Notice>}
       <Card>
-        <Field label="Name shown on your posts" value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
+        <Field label="Paylaşımlarında görünecek ad" value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
         <Field
-          label="Email"
+          label="E-posta"
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -36,10 +36,10 @@ export default function SignUpScreen() {
           keyboardType="email-address"
           textContentType="emailAddress"
         />
-        <Field label="Password (6+ characters)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" textContentType="newPassword" />
-        <Pill label="Create account" onPress={submit} loading={busy} disabled={!name.trim() || !email || password.length < 6} />
+        <Field label="Şifre (en az 6 karakter)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" textContentType="newPassword" />
+        <Pill label="Hesap oluştur" onPress={submit} loading={busy} disabled={!name.trim() || !email || password.length < 6} />
       </Card>
-      <Small>Your nights and meals are private. Your name, points and posts are visible to other HealthOps users.</Small>
+      <Small>Gecelerin, öğünlerin ve anket cevapların sadece sana görünür. Adın, skorun ve paylaşımların diğer kullanıcılara görünür.</Small>
     </Screen>
   );
 }
