@@ -93,8 +93,8 @@ export function nutritionFor(food: Food, unit: UnitId, amount: number): { grams:
 const formatAmount = (amount: number, unit: UnitId) =>
   unit === "gram" ? `${amount} g` : `${String(amount).replace(".", ",")} ${UNITS[unit]}`;
 
-/** Turns the model's picks into an estimate with values from the table. */
-export function buildMealEstimate(raw: MealModelOutput, model: string): MealEstimate {
+/** Turns the model's picks into an estimate with values from the table. `source` only words the empty-meal note. */
+export function buildMealEstimate(raw: MealModelOutput, model: string, source: "photo" | "text" = "photo"): MealEstimate {
   const items: EstimatedItem[] = [];
   const unknown: string[] = [];
   let adjusted = false;
@@ -132,7 +132,8 @@ export function buildMealEstimate(raw: MealModelOutput, model: string): MealEsti
   }
 
   const notes: string[] = [];
-  if (items.length === 0 && unknown.length === 0) notes.push("Fotoğrafta yiyecek ya da içecek bulunamadı.");
+  if (items.length === 0 && unknown.length === 0)
+    notes.push(source === "photo" ? "Fotoğrafta yiyecek ya da içecek bulunamadı." : "Yazdığında yiyecek ya da içecek bulunamadı.");
   if (unknown.length > 0) notes.push(`Listede bulunamadı: ${unknown.join(", ")}. Bunları elle ekleyebilirsin.`);
   if (adjusted) notes.push("Bazı porsiyonlar varsayılan ölçüye çevrildi; onaylamadan önce kontrol et.");
 

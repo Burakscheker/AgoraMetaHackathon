@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Row, Small } from '@/ui/components';
-import { C, S } from '@/ui/theme';
+import { C, S, typo } from '@/ui/theme';
 
 export const ITEM_LABELS: Record<string, string> = {
   nutrition: 'Beslenme',
@@ -33,8 +33,8 @@ export function DayItems({ items }: { items: Record<string, number | null> }) {
 }
 
 const styles = StyleSheet.create({
-  name: { width: 76, fontSize: 14, color: C.ink },
-  track: { flex: 1, height: 8, backgroundColor: C.soft, borderRadius: 4, overflow: 'hidden' },
-  fill: { height: 8, backgroundColor: C.acc, borderRadius: 4 },
-  value: { width: 72, textAlign: 'right' },
+  name: { ...typo.body, width: 76, fontSize: 14 },
+  track: { flex: 1, height: 6, backgroundColor: C.track, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 6, backgroundColor: C.ink, borderRadius: 3 },
+  value: { width: 72, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

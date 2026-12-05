@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 
 import { ensureProfile, watchProfile } from '@/data/profile';
 import { seedDemoPersona } from '@/data/seed';
+import { seedDemoExtras } from '@/data/seedExtras';
 import type { UserProfile, WithId } from '@/data/types';
 import { useLive } from '@/data/useLive';
 
@@ -67,6 +68,7 @@ export async function signInDemo(): Promise<void> {
   const { user } = await signInAnonymously(auth);
   await ensureProfile(user.uid, 'Ece · demo', 'ece');
   await seedDemoPersona(user.uid);
+  await seedDemoExtras(user.uid);
 }
 
 export const signOutUser = () => signOut(auth);

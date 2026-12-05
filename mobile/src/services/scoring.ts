@@ -22,6 +22,7 @@ export const POINTS: Record<ActivityType, number> = {
   checkin_done: 10,
   night_logged: 5,
   meal_logged: 5,
+  workout_logged: 5,
   post_created: 5,
   post_liked: 1,
 };
@@ -29,17 +30,30 @@ export const POINTS: Record<ActivityType, number> = {
 export interface Badge {
   id: string;
   name: string;
+  /** How to earn it, shown under a locked badge. */
+  hint: string;
+  /** For progress badges: the count to reach (the streak badge: 7 days). */
+  goal?: number;
   /** Placeholder rule: decides from the activity just recorded. */
   earnedBy: (a: Required<Activity>) => boolean;
 }
 
-/** Badges shown on the profile. */
+/** Days in a row a streak badge counts: closed days (checkin_done) or logged nights. */
+export const STREAK_GOAL = 7;
+
+/** Badges shown on the You tab. */
 export const BADGES: readonly Badge[] = [
-  { id: 'first_score', name: 'İlk sağlık skoru', earnedBy: (a) => a.type === 'survey_done' },
-  { id: 'first_checkin', name: 'İlk günlük check-in', earnedBy: (a) => a.type === 'checkin_done' },
-  { id: 'logging_streak_7', name: '7 gecelik kayıt serisi', earnedBy: (a) => a.type === 'night_logged' && Number(a.meta.streak ?? 0) >= 7 },
-  { id: 'first_meal', name: 'İlk öğün fotoğrafı', earnedBy: (a) => a.type === 'meal_logged' },
-  { id: 'first_post', name: 'İlk paylaşım', earnedBy: (a) => a.type === 'post_created' },
+  { id: 'first_score', name: 'İlk sağlık skoru', hint: 'Başlangıç skorunu öğren', earnedBy: (a) => a.type === 'survey_done' },
+  { id: 'first_checkin', name: 'İlk gün kapanışı', hint: 'Sohbette bir günü kapat', earnedBy: (a) => a.type === 'checkin_done' },
+  {
+    id: 'logging_streak_7',
+    name: '7 günlük kayıt serisi',
+    hint: '7 gün üst üste günü kapat',
+    goal: STREAK_GOAL,
+    earnedBy: (a) => (a.type === 'checkin_done' || a.type === 'night_logged') && Number(a.meta.streak ?? 0) >= STREAK_GOAL,
+  },
+  { id: 'first_meal', name: 'İlk öğün', hint: 'Bir öğünü fotoğrafla ya da yazarak ekle', earnedBy: (a) => a.type === 'meal_logged' },
+  { id: 'first_workout', name: 'İlk antrenman', hint: 'Workout sekmesinden bir antrenman ekle', earnedBy: (a) => a.type === 'workout_logged' },
 ];
 
 /**

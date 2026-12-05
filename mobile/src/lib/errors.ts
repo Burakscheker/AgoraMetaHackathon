@@ -24,6 +24,10 @@ export function friendlyError(e: unknown): string {
     case 'permission-denied':
       return 'Firestore isteği reddetti. firestore.rules dosyasını Firebase console → Firestore → Rules kısmında yayınla.';
     default:
+      // A fetch outside services/api.ts: React Native says "Network request failed", browsers "Failed to fetch".
+      if (e instanceof TypeError && /network request failed|failed to fetch|load failed/i.test(e.message)) {
+        return 'Bağlantı kurulamadı. İnternet bağlantını kontrol et.';
+      }
       return e instanceof Error ? e.message : 'Bir şeyler ters gitti.';
   }
 }
