@@ -6,7 +6,7 @@ Mobil uygulamanın skor motorunu ve model çağrılarını çalıştıran Next.j
 
 | Uç nokta | Ne yapar |
 |---|---|
-| `POST /api/meal-estimate` | Öğün fotoğrafından yiyecekleri, porsiyonları ve besin değerlerini çıkarır. Model yalnızca yiyeceği ve porsiyonu tanır. Değerler `lib/foods/data.ts` tablosundan gelir. |
+| `POST /api/meal-estimate` | Öğün fotoğrafından yiyecekleri, porsiyonları ve besin değerlerini çıkarır. Model yalnızca yiyeceği ve porsiyonu tanır. Değerler `lib/foods/data.ts` tablosundan gelir; tabloda olmayanları kalori agent'ı arar. |
 | `POST /api/meal-text` | Yazılan öğünden ("öğlen mercimek çorbası ve 2 dilim ekmek") aynı yiyecek tablosuyla yiyecekleri, porsiyonları ve besin değerlerini çıkarır. Yanıtı `meal-estimate` ile aynıdır. |
 | `POST /api/log-parse` | Serbest metin günlük notundan uyku, adım, egzersiz, su, sigara, nargile ve alkol bilgisini çıkarır. Eksik ya da mantıksız değerler için soru döndürür. |
 | `GET /api/health` | Durum kontrolü. Oturum istemez. |
@@ -31,6 +31,26 @@ Mobil uygulamanın skor motorunu ve model çağrılarını çalıştıran Next.j
   "questions": ["Bugün alkol aldın mı?"], "model": "openai/gpt-oss-120b" }
 ```
 
+## Kalori agent'ı
+
+Tanıma modeli tabloda olmayan bir yiyecek gördüğünde (markalı atıştırmalık, zincir restoran ürünü, başka mutfaktan bir yemek) `lib/foods/agent.ts` devreye girer:
+
+1. **Kanıt toplama (kod):** Tabloda benzer adlar (`search_food_table` mantığı) ve Open Food Facts'te ürünler aranır. Porsiyon gramı olmayan ürünler elenir: aynı adla başka ürün (barın dondurması gibi) çoğunlukla bunlardır.
+2. **Agent (model + araçlar):** Model kanıtı tartar. Gerekirse kendi araçlarını kullanır, sonra `submit_foods` ile 100 g başına değerleri ve tek birimin gramını gönderir.
+   - `browser_search`: Groq'un yerleşik web araması; sayfayı da açıp okur.
+   - `lookup_packaged_food`: Open Food Facts'te başka bir sorguyla arama.
+   - `calculate`: porsiyon başına değeri 100 g'a çevirmek için dört işlem.
+3. **Doğrulama (kod, `lib/foods/research.ts`):** Değerler fiziksel sınırlarda mı, parçalar bütünü aşıyor mu, enerji makrolarla tutarlı mı (alkol hariç)? Tek birim çoklu paket gramajı mı? Tablo kimliği ad aramasıyla da bulunuyor mu? Geçemeyen yiyecek eskisi gibi "listede bulunamadı" kalır.
+
+Bulunan yiyecek `web:` kimliğiyle öğüne girer, porsiyon düğmeleri onunla da çalışır. Not satırında kaynağı yazar ("internetten bulundu: Ülker Albeni (Open Food Facts)").
+
+- **Süre:** Öğüne en fazla 20 saniye ekler. Tipik süre web araması olmadan 1–3, web aramasıyla 4–6 saniyedir. Bulunanlar 6 saat, bulunamayanlar 1 saat bellekte tutulur.
+- **Token bütçesi:** Groq'un ücretsiz katmanı model başına dakikada 8000 token sayar. Bir web araması 10–20 bin token okuyabilir.
+  - Agent önce `gpt-oss-120b`'yi, o meşgulse `gpt-oss-20b`'yi kullanır.
+  - Öğün ve not modelleri de meşgul bir dakikada sıradaki modele geçer (`lib/llm/client.ts`).
+  - İkisi de meşgulse arama o öğün için atlanır.
+- **Başka sağlayıcıda:** `browser_search` yalnızca Groq'un gpt-oss modellerinde var. OpenRouter'da agent web araması olmadan, Open Food Facts ve hesap aracıyla çalışır.
+
 ## Çalıştırma
 
 ```bash
@@ -53,12 +73,13 @@ Uygulamanın bu sunucuya bağlanması için `mobile/.env` dosyasına `EXPO_PUBLI
 | `FIREBASE_AUTH_EMULATOR_HOST` | Auth emülatörünün oturum anahtarlarını kabul eder. |
 | `SCORING_CONFIG_JSON` | Gerçek skor ağırlıkları. Boşsa repodaki örnek ayarlar kullanılır. |
 | `ALLOWED_ORIGINS` | Web sürümü için CORS izni verilen adresler, virgülle ayrılır. |
+| `FOOD_AGENT`, `LLM_AGENT_MODEL`, `FOOD_AGENT_DEBUG` | İsteğe bağlı. `FOOD_AGENT=off` kalori agent'ını kapatır; `LLM_AGENT_MODEL` modelini sabitler; `FOOD_AGENT_DEBUG=1` ham cevabını loglar. |
 | `AUTH_DEV_UID` | Yalnızca geliştirme ortamında `Bearer dev` isteklerini bu kullanıcıya bağlar. |
 
 ## Testler
 
 ```bash
-npm test            # skor motoru, yemek tablosu, maskeleme, fotoğraf temizliği, günlük metin
+npm test            # skor motoru, yemek tablosu, kalori agent'ının doğrulaması, maskeleme, fotoğraf temizliği, günlük metin
 npm run typecheck
 npm run lint
 npm run build
@@ -73,6 +94,7 @@ Testler Node 24'ün test aracıyla TypeScript dosyalarını doğrudan çalışt�
   - Görüntü verisi yeniden kodlanmaz.
   - Fotoğraf saklanmaz.
 - **Metin:** E-posta, T.C. kimlik numarası (kontrol hanesiyle doğrulanır), telefon ve IBAN modele gitmeden maskelenir.
+- **Kalori agent'ı:** Dışarıya (Open Food Facts, Groq web araması) yalnızca tanınan yiyeceğin adı gider; fotoğraf ve kullanıcının yazdığı metin gitmez.
 - **Saklama:** Sunucu hiçbir şey saklamaz. Kullanıcı sonucu onayladıktan sonra kaydı uygulama yapar.
 - **Talimat koruması:** Fotoğraftaki ya da nottaki yazılar modele talimat olarak verilmez.
 - **Skor ağırlıkları:**

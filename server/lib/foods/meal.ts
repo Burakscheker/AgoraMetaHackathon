@@ -59,6 +59,23 @@ const ascii = (s: string) =>
     .replace(/ç/g, "c")
     .replace(/\s+/g, "_");
 
+/** A food name as a lookup key: "Ülker Albeni" → "ulker_albeni". */
+export const foodKey = (name: string) =>
+  ascii(name)
+    .replace(/[^a-z0-9_]/g, "")
+    .replace(/_+/g, "_")
+    .replace(/^_|_$/g, "");
+
+/**
+ * A food the model named but the table did not have, looked up by the calorie agent (foods/agent.ts):
+ * a table food under another name, or one built from a label or a web source (id "web:…").
+ */
+export interface ResolvedFood {
+  food: Food;
+  /** Where the values come from: "Open Food Facts", a site's name or "yemek tablosu". */
+  source: string;
+}
+
 /** Unit ids and their Turkish labels, plus the usual ways a model writes grams. */
 const UNIT_ALIASES = new Map<string, UnitId>([
   ...(Object.keys(UNITS) as UnitId[]).map((id) => [id, id] as const),
@@ -93,14 +110,40 @@ export function nutritionFor(food: Food, unit: UnitId, amount: number): { grams:
 const formatAmount = (amount: number, unit: UnitId) =>
   unit === "gram" ? `${amount} g` : `${String(amount).replace(".", ",")} ${UNITS[unit]}`;
 
-/** Turns the model's picks into an estimate with values from the table. `source` only words the empty-meal note. */
-export function buildMealEstimate(raw: MealModelOutput, model: string, source: "photo" | "text" = "photo"): MealEstimate {
+/** Picks the table does not know: what the calorie agent is asked to look up. */
+export const unknownPicks = (raw: MealModelOutput) =>
+  raw.items.slice(0, MAX_ITEMS).filter((p) => !(p.foodId && FOOD_BY_ID.has(p.foodId.trim())) && p.name.trim() !== "");
+
+/**
+ * Turns the model's picks into an estimate with values from the table. Foods missing from it are
+ * taken from `resolved` (the calorie agent's findings, keyed by foodKey of the name) when there.
+ * `source` only words the empty-meal note.
+ */
+export function buildMealEstimate(
+  raw: MealModelOutput,
+  model: string,
+  source: "photo" | "text" = "photo",
+  resolved: ReadonlyMap<string, ResolvedFood> = new Map(),
+): MealEstimate {
   const items: EstimatedItem[] = [];
   const unknown: string[] = [];
+  const looked: string[] = [];
   let adjusted = false;
 
   for (const pick of raw.items.slice(0, MAX_ITEMS)) {
-    const food = pick.foodId ? FOOD_BY_ID.get(pick.foodId.trim()) : undefined;
+    let food = pick.foodId ? FOOD_BY_ID.get(pick.foodId.trim()) : undefined;
+    let confidence = pick.confidence;
+    if (!food) {
+      const found = resolved.get(foodKey(pick.name));
+      if (found) {
+        food = found.food;
+        if (food.id.startsWith("web:")) {
+          looked.push(`${food.name} (${found.source})`);
+          // A label or a web page is a step further from the plate than the table.
+          if (confidence === "high") confidence = "medium";
+        }
+      }
+    }
     if (!food) {
       const name = pick.name.trim().slice(0, 40);
       if (name) unknown.push(name);
@@ -108,7 +151,6 @@ export function buildMealEstimate(raw: MealModelOutput, model: string, source: "
     }
     let unit = toUnitId(pick.unit);
     let amount = pick.amount;
-    let confidence = pick.confidence;
     if (!unit || (unit !== "gram" && !food.units.some(([u]) => u === unit))) {
       // The amount was counted in a unit this food does not have: fall back to one default portion.
       unit = food.units[0][0];
@@ -134,6 +176,7 @@ export function buildMealEstimate(raw: MealModelOutput, model: string, source: "
   const notes: string[] = [];
   if (items.length === 0 && unknown.length === 0)
     notes.push(source === "photo" ? "Fotoğrafta yiyecek ya da içecek bulunamadı." : "Yazdığında yiyecek ya da içecek bulunamadı.");
+  if (looked.length > 0) notes.push(`Tabloda yoktu, internetten bulundu: ${looked.join(", ")}. Değerleri kontrol et.`);
   if (unknown.length > 0) notes.push(`Listede bulunamadı: ${unknown.join(", ")}. Bunları elle ekleyebilirsin.`);
   if (adjusted) notes.push("Bazı porsiyonlar varsayılan ölçüye çevrildi; onaylamadan önce kontrol et.");
 

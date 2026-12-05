@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { researchUnknownFoods } from "@/lib/foods/agent";
 import { buildMealEstimate, MealModelSchema } from "@/lib/foods/meal";
 import { ApiError, LLM_LIMIT, parseBody, preflight, route } from "@/lib/http";
 import { MEAL_SYSTEM_PROMPT } from "@/lib/llm/prompts";
@@ -12,7 +13,8 @@ const Body = z.object({
 });
 
 /**
- * Meal photo → foods and portions. The model only recognizes; every value comes from the food table.
+ * Meal photo → foods and portions. The model only recognizes; every value comes from the food table,
+ * or for foods the table lacks, from the calorie agent's checked lookup (lib/foods/agent.ts).
  * Metadata (location, device, time) is stripped before the photo leaves the server, and the photo is
  * not stored.
  */
@@ -47,7 +49,7 @@ export const POST = route(
         },
       ],
     });
-    return Response.json(buildMealEstimate(data, model));
+    return Response.json(buildMealEstimate(data, model, "photo", await researchUnknownFoods(data)));
   },
   { limit: LLM_LIMIT },
 );
