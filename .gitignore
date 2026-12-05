@@ -1,0 +1,6 @@
+# Firebase CLI and emulator logs
+*-debug.log
+.firebase/
+
+# Dependencies live in mobile/node_modules
+node_modules/
