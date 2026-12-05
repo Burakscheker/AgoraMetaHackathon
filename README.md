@@ -89,6 +89,8 @@ Types: [`mobile/src/data/types.ts`](mobile/src/data/types.ts). Clock times are h
 [`server/`](server/README.md) is a Next.js app that only serves an API. Every route needs the signed-in user's Firebase ID token, which the app sends; model calls are capped at 20 a minute per user. Routes:
 
 - `POST /api/meal-estimate`: the vision model picks foods and portions from a fixed food table, and the nutrition values come from the table, not the model. Location and device metadata are stripped from the photo first.
+- `POST /api/meal-text`: the same for a typed meal.
+- **Calorie agent** (`lib/foods/agent.ts`): foods the table lacks (branded snacks, chain-restaurant items) are looked up by a model with tools: Groq's built-in web search, Open Food Facts and a calculator. The code then checks every value it returns (physical limits, energy against macros, single-unit weight) before it reaches the meal; whatever fails stays "not in the list".
 - `POST /api/log-parse`: a free-text daily note to sleep, activity, water, tobacco and alcohol, with personal identifiers masked first.
 - `POST /api/score/initial` and `POST /api/score/day`: the health score engine in `lib/scoring`. The sign-up survey (body, tobacco, six lifestyle questions) gives the starting score out of 1000; each daily check-in (a free-text note read by `/api/log-parse`, plus the day's photographed meals and last night's sleep) gives a day score, and the overall score moves 7% of the way towards it. The weights stay on the server; only scores leave it.
 
@@ -114,7 +116,11 @@ Screens call `recordActivity(uid, { type, meta })` from [`mobile/src/services/sc
 - **Model:** Meta Muse Glimmer 30B (open weights) is the target, through OpenRouter.
 - **Role in the product:** reading. It recognizes foods and portions in a meal photo (Glimmer reads images) and turns a free-text daily note into sleep, steps, water, tobacco and alcohol values, with follow-up questions for what is missing.
 - **What it does not do:** it produces no number the user sees as a result. Nutrition values come from the food table in `server/lib/foods`, and the health score from the engine in `server/lib/scoring`. Personal identifiers are masked and photo metadata is stripped before anything reaches the model.
-- **In this build:** we do not have Glimmer access yet, so the server runs open-weight stand-ins on Groq: `qwen/qwen3.8-27b` for photos and `openai/gpt-oss-120b` for notes, both with a strict JSON schema. An `sk-or-` key in `server/.env.local` switches to Glimmer.
+- **The one exception, checked:** the calorie agent brings values from labels and the web for foods missing from the table. They pass code checks first, and the meal shows their source.
+- **In this build:**
+  - We do not have Glimmer access yet, so the server runs open-weight stand-ins on Groq: `qwen/qwen3.8-27b` for photos and `openai/gpt-oss-120b` for notes, both with a strict JSON schema.
+  - The calorie agent uses `openai/gpt-oss-120b`, with `gpt-oss-20b` behind it, for Groq's `browser_search`.
+  - An `sk-or-` key in `server/.env.local` switches to Glimmer.
 
 ## Repository layout
 

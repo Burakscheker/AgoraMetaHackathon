@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { researchUnknownFoods } from "@/lib/foods/agent";
 import { buildMealEstimate, MealModelSchema } from "@/lib/foods/meal";
 import { LLM_LIMIT, parseBody, preflight, route } from "@/lib/http";
 import { MEAL_TEXT_SYSTEM_PROMPT } from "@/lib/llm/prompts";
@@ -11,7 +12,8 @@ const Body = z.object({
 
 /**
  * Typed meal ("öğlen tavuk dürüm ve ayran") → foods and portions, valued from the food table exactly
- * like the photo estimate. Identifiers are removed before the text goes to the model; nothing is stored.
+ * like the photo estimate; foods the table lacks are looked up by the calorie agent (lib/foods/agent.ts).
+ * Identifiers are removed before the text goes to the model; nothing is stored.
  */
 export const POST = route(
   async ({ req }) => {
@@ -25,7 +27,7 @@ export const POST = route(
         { role: "user", content: `Öğün:\n"""\n${redact(text).replace(/"""/g, '"')}\n"""` },
       ],
     });
-    return Response.json(buildMealEstimate(data, model, "text"));
+    return Response.json(buildMealEstimate(data, model, "text", await researchUnknownFoods(data)));
   },
   { limit: LLM_LIMIT },
 );

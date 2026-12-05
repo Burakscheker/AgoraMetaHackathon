@@ -44,10 +44,25 @@ type Provider = ReturnType<typeof resolveProvider>;
 
 export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
-export interface LLMMessage {
-  role: "system" | "user" | "assistant";
-  content: string | ContentPart[];
+export interface ToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
 }
+
+export type LLMMessage =
+  | { role: "system" | "user"; content: string | ContentPart[] }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+/** A tool the model may call: a function this server runs, or a provider's built-in one. */
+export type ToolSpec =
+  | { type: "function"; function: { name: string; description: string; parameters: Record<string, unknown> } }
+  /** Groq's web search for gpt-oss models: searched and read at Groq within the same call. */
+  | { type: "browser_search" };
+
+/** Whether the configured provider can search the web itself (Groq's browser_search). */
+export const canSearchWeb = () => resolveProvider("text").name === "groq";
 
 export type LLMErrorCode = "NO_API_KEY" | "UPSTREAM" | "TIMEOUT" | "BAD_OUTPUT";
 
@@ -79,24 +94,32 @@ export interface CompletionOptions {
   timeoutMs?: number;
 }
 
-/** One chat completion. Falls through to the next model when one is not available. */
+/**
+ * One chat completion. Falls through to the next model when one is not available, or when its
+ * minute's tokens are used up: free tiers count them per model, so another model can still answer.
+ */
 export async function complete(opts: CompletionOptions): Promise<{ text: string; model: string }> {
   const kind = opts.kind ?? "text";
   const provider = resolveProvider(kind);
   const candidates = [provider.model, ...provider.models.filter((m) => m !== provider.model)];
   let lastError: unknown;
+  /** The first rate limit: reported if no model answers, since it says to wait rather than that nothing works. */
+  let busyError: LLMError | null = null;
   for (const model of candidates) {
     try {
       const text = await completeWith(provider, model, opts);
-      workingModel.set(`${provider.name}:${kind}`, model);
+      // A stand-in for a busy minute is not remembered as the model to use.
+      if (!busyError) workingModel.set(`${provider.name}:${kind}`, model);
       return { text, model };
     } catch (err) {
       lastError = err;
-      if (!(err instanceof LLMError && err.modelUnavailable)) throw err;
-      console.warn(`[llm] model ${model} is not available, trying the next one`);
+      const busy = err instanceof LLMError && err.status === 429;
+      if (busy) busyError ??= err;
+      if (!(err instanceof LLMError && (err.modelUnavailable || busy))) throw err;
+      console.warn(`[llm] model ${model} is ${busy ? "busy (rate limit)" : "not available"}, trying the next one`);
     }
   }
-  throw lastError;
+  throw busyError ?? lastError;
 }
 
 async function completeWith(
@@ -104,6 +127,35 @@ async function completeWith(
   model: string,
   { messages, temperature = 0.2, maxTokens = 800, responseFormat, timeoutMs = 45_000 }: CompletionOptions,
 ): Promise<string> {
+  const message = await send(provider, model, timeoutMs, {
+    messages,
+    temperature,
+    ...tokenBudget(model, maxTokens),
+    ...(responseFormat ? { response_format: responseFormat } : {}),
+  });
+  const content = stripThinking(message.content ?? "");
+  if (!content) throw new LLMError(`${model} returned an empty answer.`, "BAD_OUTPUT");
+  return content;
+}
+
+export type ReasoningEffort = "low" | "medium" | "high";
+
+/** Reasoning models spend output tokens on thinking first: keep it short and leave room for the answer. */
+function tokenBudget(model: string, maxTokens: number, effort: ReasoningEffort = "low") {
+  return isReasoningModel(model) ? { max_tokens: maxTokens + (effort === "low" ? 1500 : 3000), reasoning_effort: effort } : { max_tokens: maxTokens };
+}
+
+interface AnswerMessage {
+  content?: string | null;
+  tool_calls?: ToolCall[];
+  /** Built-in tools the provider ran during the call (Groq). */
+  executed_tools?: { type?: string }[];
+  /** Tokens the call used, from the response's usage (added by send). */
+  totalTokens?: number;
+}
+
+/** One request to the provider; every failure becomes an LLMError. */
+async function send(provider: Provider, model: string, timeoutMs: number, payload: Record<string, unknown>): Promise<AnswerMessage> {
   const { name, key, url, keyHint } = provider;
   if (!key) throw new LLMError("No API key: set OPENROUTER_API_KEY (or LLM_API_KEY) in .env.local.", "NO_API_KEY", 503);
 
@@ -117,15 +169,7 @@ async function completeWith(
         // Header values must be ASCII.
         "X-Title": "Saglik Skoru",
       },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature,
-        // Reasoning models spend output tokens on thinking first: keep it short and leave room for the answer.
-        max_tokens: isReasoningModel(model) ? maxTokens + 1500 : maxTokens,
-        ...(isReasoningModel(model) ? { reasoning_effort: "low" } : {}),
-        ...(responseFormat ? { response_format: responseFormat } : {}),
-      }),
+      body: JSON.stringify({ model, ...payload }),
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
@@ -136,7 +180,8 @@ async function completeWith(
   }
 
   const body = (await res.json().catch(() => null)) as {
-    choices?: { message?: { content?: string | null } }[];
+    choices?: { message?: AnswerMessage }[];
+    usage?: { total_tokens?: number };
     error?: { message?: string; code?: string };
   } | null;
 
@@ -150,10 +195,63 @@ async function completeWith(
     throw new LLMError(`${name} ${res.status} for ${model}: ${detail}`, "UPSTREAM", res.status, unavailable);
   }
   if (body?.error) throw new LLMError(`${name} error for ${model}: ${body.error.message ?? "unknown"}`, "UPSTREAM");
+  return { ...body?.choices?.[0]?.message, totalTokens: body?.usage?.total_tokens };
+}
 
-  const content = stripThinking(body?.choices?.[0]?.message?.content ?? "");
-  if (!content) throw new LLMError(`${model} returned an empty answer.`, "BAD_OUTPUT");
-  return content;
+export interface ToolTurn {
+  /** What the model wrote besides its tool calls; may be empty. */
+  content: string;
+  toolCalls: ToolCall[];
+  /** Built-in tools the provider ran in this call, e.g. "browser_search". */
+  executed: string[];
+  model: string;
+  tokens: number;
+}
+
+/**
+ * One step of a conversation with tools: the model answers, calls tools, or both. Tool calls run in
+ * the caller (llm/agent.ts). JSON mode cannot be combined with tools, so answers come as tool arguments.
+ */
+export async function completeWithTools(opts: {
+  messages: LLMMessage[];
+  tools: ToolSpec[];
+  /**
+   * Tried in order: the next one when a model is not available or its minute's tokens are used up
+   * (free tiers count them per model). Default: the provider's text models.
+   */
+  models?: readonly string[];
+  maxTokens?: number;
+  /** For reasoning models; "low" unless the step needs judgment more than speed. */
+  reasoningEffort?: ReasoningEffort;
+  timeoutMs?: number;
+}): Promise<ToolTurn> {
+  const provider = resolveProvider("text");
+  const candidates = opts.models?.length ? opts.models : [provider.model, ...provider.models.filter((m) => m !== provider.model)];
+  let lastError: unknown;
+  for (const [i, model] of candidates.entries()) {
+    try {
+      const message = await send(provider, model, opts.timeoutMs ?? 30_000, {
+        messages: opts.messages,
+        tools: opts.tools,
+        tool_choice: "auto",
+        temperature: 0.1,
+        ...tokenBudget(model, opts.maxTokens ?? 1200, opts.reasoningEffort),
+      });
+      return {
+        content: stripThinking(message.content ?? ""),
+        toolCalls: message.tool_calls ?? [],
+        executed: (message.executed_tools ?? []).map((t) => t.type ?? "tool"),
+        model,
+        tokens: message.totalTokens ?? 0,
+      };
+    } catch (err) {
+      lastError = err;
+      const busy = err instanceof LLMError && err.status === 429;
+      if (!(err instanceof LLMError && (err.modelUnavailable || busy)) || i === candidates.length - 1) throw err;
+      console.warn(`[llm] model ${model} is ${busy ? "busy (rate limit)" : "not available"}, trying the next one`);
+    }
+  }
+  throw lastError;
 }
 
 function isReasoningModel(model: string): boolean {
