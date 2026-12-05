@@ -99,7 +99,7 @@ Types: [`mobile/src/data/types.ts`](mobile/src/data/types.ts). Clock times are h
 - `POST /api/meal-estimate`: the vision model picks foods and portions from a fixed food table, and the nutrition values come from the table, not the model. Location and device metadata are stripped from the photo first.
 - `POST /api/whatif-parse` and `POST /api/explain`: intake and explanation for the Today simulation.
 - `POST /api/log-parse`: a free-text daily note to sleep, activity, water, tobacco and alcohol, with personal identifiers masked first.
-- `lib/scoring`: the health score engine (starting score and day score). It is not wired into the app yet.
+- `POST /api/score/initial` and `POST /api/score/day`: the health score engine in `lib/scoring`. The sign-up survey (body, tobacco, six lifestyle questions) gives the starting score out of 1000; each daily check-in (a free-text note read by `/api/log-parse`, plus the day's Snap meals and last night's sleep) gives a day score, and the overall score moves 7% of the way towards it. The weights stay on the server; only scores leave it.
 
 ```bash
 cd server
@@ -122,9 +122,13 @@ Everything the app asks a language model goes through [`mobile/src/services/ai.t
 
 Lever fields: `c` last caffeine and `s` screens off (clock hours), `r` bedtime spread (± hours), `h` horizon in days (14, 365 or 3650). Grams for macros. The Cloud Functions route needs the Blaze plan; any free host that can hold the key works (for example a small Node or Python service).
 
-### For the scoring team
+### Health score in the app
 
-Screens call `recordActivity(uid, { type, meta })` from [`mobile/src/services/scoring.ts`](mobile/src/services/scoring.ts) when something happens: `simulation_run`, `night_logged`, `meal_logged`, `post_created`, `post_liked`, `card_shared`, `experiment_run`. It logs the event to `users/{uid}/events`, adds points to the profile and returns any badges earned just now. The `POINTS` table and the five `BADGES` from the demo are placeholders: change that file, not the screens. Points are written by the client, which is fine for a demo; server-side scoring would need Cloud Functions.
+Me → **Get my health score** runs the survey (`mobile/src/app/health/setup.tsx`); **Daily check-in** closes the day (`health/checkin.tsx`). `mobile/src/services/health.ts` gathers the inputs and stores the result: the score on the public profile (the leaderboard ranks it), the survey in `users/{uid}/settings/health`, each closed day in `users/{uid}/days/{date}`.
+
+### XP and badges
+
+Screens call `recordActivity(uid, { type, meta })` from [`mobile/src/services/scoring.ts`](mobile/src/services/scoring.ts) when something happens: `simulation_run`, `night_logged`, `meal_logged`, `post_created`, `post_liked`, `card_shared`, `experiment_run`. It logs the event to `users/{uid}/events`, adds points to the profile and returns any badges earned just now. The `POINTS` table (XP) and the five `BADGES` from the demo live there: change that file, not the screens. Points are written by the client, which is fine for a demo; server-side scoring would need Cloud Functions.
 
 ## What the lab simulates
 

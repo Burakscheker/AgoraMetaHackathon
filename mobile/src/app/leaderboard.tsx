@@ -7,14 +7,15 @@ import { friendlyError } from '@/lib/errors';
 import { Avatar, Notice, Row, Screen, Small } from '@/ui/components';
 import { C, S } from '@/ui/theme';
 
-/** Top 20 by points. The point rules live in services/scoring.ts. */
+/** Top 20 by health score (server/lib/scoring). */
 export default function LeaderboardScreen() {
   const { uid } = useSignedIn();
   const board = useLive('leaderboard', watchLeaderboard, []);
 
   return (
     <Screen edges={['bottom']}>
-      <Small>Points come from the placeholder rules in services/scoring.ts; the scoring team will replace them.</Small>
+      <Small>Health scores out of 1000. Only the score is shared; the answers behind it stay private.</Small>
+      {!board.loading && board.data.length === 0 && <Small>Nobody has a score yet. Take the survey on the Me tab.</Small>}
       {board.error && <Notice tone="error">{friendlyError(board.error)}</Notice>}
       {board.data.map((u, i) => (
         <Row key={u.id} gap={S.md} style={[styles.row, u.id === uid && { backgroundColor: C.soft }]}>
@@ -25,7 +26,7 @@ export default function LeaderboardScreen() {
             {u.id === uid ? ' (you)' : ''}
           </Text>
           <Small>{u.badges.length} badges</Small>
-          <Text style={styles.points}>{u.points}</Text>
+          <Text style={styles.points}>{Math.round(u.healthScore ?? 0)}</Text>
         </Row>
       ))}
     </Screen>

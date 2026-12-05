@@ -47,6 +47,8 @@ function RootStack() {
         <Stack.Screen name="post/new" options={{ presentation: 'modal', headerShown: true, title: 'New post' }} />
         <Stack.Screen name="night/new" options={{ presentation: 'modal', headerShown: true, title: 'Log a night' }} />
         <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Leaderboard' }} />
+        <Stack.Screen name="health/setup" options={{ presentation: 'modal', headerShown: true, title: 'Your health score' }} />
+        <Stack.Screen name="health/checkin" options={{ presentation: 'modal', headerShown: true, title: 'Daily check-in' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />

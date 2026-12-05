@@ -33,7 +33,11 @@ export const auth = createAuth(app, first);
 
 // React Native cannot hold Firestore's streaming connection open reliably; long polling can.
 export const db = first
-  ? initializeFirestore(app, Platform.OS === 'web' ? {} : { experimentalForceLongPolling: true })
+  ? initializeFirestore(app, {
+      // Optional fields left undefined (e.g. a day without exercise minutes) are skipped, not rejected.
+      ignoreUndefinedProperties: true,
+      ...(Platform.OS === 'web' ? {} : { experimentalForceLongPolling: true }),
+    })
   : getFirestore(app);
 
 // Offline development against the local Firebase emulators (README → "Offline development").
