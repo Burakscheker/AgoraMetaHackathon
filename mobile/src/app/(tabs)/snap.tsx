@@ -110,7 +110,7 @@ export default function SnapScreen() {
                   </Row>
                 ))}
                 {estimate.note && <Small>{estimate.note}</Small>}
-                <Pill label="Save to today" onPress={save} loading={busy === 'save'} />
+                {estimate.items.length > 0 && <Pill label="Save to today" onPress={save} loading={busy === 'save'} />}
               </View>
             )}
           </Card>

@@ -92,9 +92,21 @@ In the app, the simulation is `mobile/src/engine`, and intake, explainer and the
 
 Types: [`mobile/src/data/types.ts`](mobile/src/data/types.ts). Clock times are hours since the previous midnight, so 24.5 is 00:30. The rules keep each post's like count equal to its like documents.
 
+### AI service
+
+[`server/`](server/index.mjs) is a dependency-free Node service that answers the app's three AI calls through any OpenAI-compatible API (Groq by default). The API key lives in `server/.env` and never reaches the phone.
+
+```bash
+cd server
+cp .env.example .env      # put GROQ_API_KEY in it
+node index.mjs            # listens on :8787
+```
+
+Then set `EXPO_PUBLIC_AI_URL=http://<laptop IP>:8787` in `mobile/.env` and restart Expo with `npx expo start -c`. Without it, the app falls back to an offline mock.
+
 ### For the AI team
 
-Everything the app asks a language model goes through [`mobile/src/services/ai.ts`](mobile/src/services/ai.ts). It runs an offline mock until `EXPO_PUBLIC_AI_URL` is set in `mobile/.env`. Then the app calls your service with this JSON contract, so the model and its API key stay on the server, never in the app:
+Everything the app asks a language model goes through [`mobile/src/services/ai.ts`](mobile/src/services/ai.ts). It runs an offline mock until `EXPO_PUBLIC_AI_URL` is set in `mobile/.env`. Then the app calls the service with this JSON contract, so the model and its API key stay on the server, never in the app:
 
 | Endpoint | Request | Response |
 | --- | --- | --- |
@@ -138,13 +150,14 @@ npm run lint
 - **Model:** Meta Muse Glimmer 30B (open weights, Apache 2.0).
 - **Role in the product:** the orchestrator, intake (question parsing), evidence retrieval and quote checking, the plain-language explainer, and the meal photo estimate (Glimmer reads images).
 - **What it does not do:** it does not compute any simulation number. Every figure on Today and in the Lab comes from the code models listed above.
-- **In this build:** no live model call is made yet. The question box uses the rule-based parser from the demo in place of the intake agent, and Snap returns a fixed demo estimate labeled as such. Both switch to the model through `mobile/src/services/ai.ts`.
+- **In this build:** we do not have Muse Glimmer access yet, so `server/` runs open-weight stand-ins on Groq: `qwen/qwen3.8-27b` reads the meal photos and `openai/gpt-oss-120b` parses questions (strict JSON schema) and writes the explanation. Switching to Glimmer is a change of `AI_BASE_URL`, `VISION_MODEL` and `TEXT_MODEL` in `server/.env`. Without the service, the app uses the demo's rule-based parser and a fixed, labeled meal estimate.
 
 ## Repository layout
 
 ```
 README.md               this file
 mobile/                 the Expo app (see Architecture)
+server/                 the AI service: meal photo, question intake, explanation
 firestore.rules         Firestore security rules
 firebase.json           Firebase CLI config (rules and indexes)
 firestore.indexes.json  no composite indexes needed yet
