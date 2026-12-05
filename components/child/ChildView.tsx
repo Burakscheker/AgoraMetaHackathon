@@ -1,14 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { faceForEmotion } from "@/lib/labels";
 import { openingLine } from "@/lib/prompts";
 import { useApp } from "@/lib/store";
+import { useSpeaker } from "@/lib/voice/useSpeaker";
+import { useVoiceCapabilities } from "@/lib/voice/useVoiceCapabilities";
+import { useVoiceInput, type VoiceProblem } from "@/lib/voice/useVoiceInput";
 import { Bunny } from "./Bunny";
 import { MessageInput } from "./MessageInput";
+import { MicButton } from "./MicButton";
 import { SpeechBubble } from "./SpeechBubble";
 
 const OOPS = "Ah, kulaklarım bir an karıştı 🙈 Bir daha dener misin?";
+const VOICE_HINTS: Record<VoiceProblem, string> = {
+  "not-heard": "Seni tam duyamadım 🐰 Biraz daha yüksek sesle söyler misin?",
+  "no-mic": "Seni duyabilmem için bir büyüğünden mikrofon izni istemelisin 🐰",
+  error: OOPS,
+};
 
 export function ChildView() {
   const profile = useApp((s) => s.profile);
@@ -17,27 +26,68 @@ export function ChildView() {
   const bunnyStatus = useApp((s) => s.bunnyStatus);
   const sendChildMessage = useApp((s) => s.sendChildMessage);
   const retryBunny = useApp((s) => s.retryBunny);
+  const voiceEnabled = useApp((s) => s.voiceEnabled);
+  const toggleVoice = useApp((s) => s.toggleVoice);
   const [typing, setTyping] = useState(false);
+  // A voice hint takes over the bubble until the child sends something.
+  const [hint, setHint] = useState<{ id: number; text: string } | null>(null);
+  const capabilities = useVoiceCapabilities();
+  const { speaking, speak, stop: stopSpeaking } = useSpeaker();
+
+  const send = (text: string) => {
+    setHint(null);
+    stopSpeaking();
+    void sendChildMessage(text);
+  };
+
+  const voiceInput = useVoiceInput({
+    onText: send,
+    onProblem: (problem) => {
+      const text = VOICE_HINTS[problem];
+      setHint({ id: Date.now(), text });
+      if (voiceEnabled) void speak(text);
+    },
+  });
+
+  // Read each new reply aloud once; a session restored from localStorage stays quiet.
+  const lastMessage = messages.at(-1);
+  const spokenId = useRef(lastMessage?.id);
+  useEffect(() => {
+    if (lastMessage?.role !== "bunny" || lastMessage.id === spokenId.current) return;
+    spokenId.current = lastMessage.id;
+    if (voiceEnabled) void speak(lastMessage.text);
+  }, [lastMessage, voiceEnabled, speak]);
 
   const thinking = bunnyStatus === "loading";
+  const listening = voiceInput.state === "recording";
   // An unanswered child message after a reload counts as failed too, so the retry button shows.
   const failed = bunnyStatus === "error" || (!thinking && messages.at(-1)?.role === "child");
   const lastBunny = messages.findLast((m) => m.role === "bunny");
   const lastChild = messages.findLast((m) => m.role === "child");
-  const bubbleText = failed ? OOPS : (lastBunny?.text ?? openingLine(profile));
-  const face = failed ? "caring" : faceForEmotion(analysis?.messages.at(-1)?.emotion);
+  const bubbleText = failed ? OOPS : (hint?.text ?? lastBunny?.text ?? openingLine(profile));
+  const bubbleKey = failed ? "oops" : hint ? `hint-${hint.id}` : (lastBunny?.id ?? "opening");
+  const face = failed ? "caring" : listening ? "curious" : faceForEmotion(analysis?.messages.at(-1)?.emotion);
 
   return (
     <div className="font-rounded relative min-h-dvh overflow-hidden bg-gradient-to-b from-sky-100 via-rose-50 to-amber-50">
       <Decor />
 
+      <button
+        type="button"
+        onClick={() => {
+          if (voiceEnabled) stopSpeaking();
+          toggleVoice();
+        }}
+        aria-pressed={voiceEnabled}
+        aria-label={voiceEnabled ? "Pamuk'un sesini kapat" : "Pamuk'un sesini aç"}
+        title={capabilities?.tts ? `Ses: ${capabilities.tts}` : undefined}
+        className="fixed top-4 left-4 z-20 grid h-10 w-10 place-items-center rounded-full bg-white/70 text-lg shadow-sm ring-1 ring-black/5 backdrop-blur transition hover:bg-white"
+      >
+        <span aria-hidden>{voiceEnabled ? "🔊" : "🔇"}</span>
+      </button>
+
       <main className="relative mx-auto flex h-dvh min-h-[34rem] max-w-3xl flex-col items-center gap-3 px-4 pt-16 pb-5">
-        <SpeechBubble
-          key={failed ? "oops" : (lastBunny?.id ?? "opening")}
-          text={bubbleText}
-          thinking={thinking}
-          onTypingChange={setTyping}
-        >
+        <SpeechBubble key={bubbleKey} text={bubbleText} thinking={thinking} onTypingChange={setTyping}>
           {failed && (
             <button
               type="button"
@@ -47,13 +97,23 @@ export function ChildView() {
               Tekrar dene
             </button>
           )}
+          {voiceEnabled && !thinking && (
+            <button
+              type="button"
+              onClick={() => void speak(bubbleText)}
+              aria-label="Tekrar dinle"
+              className="absolute -top-3 -right-3 grid h-10 w-10 place-items-center rounded-full bg-rose-100 text-lg shadow-sm ring-1 ring-rose-200 transition hover:scale-105 hover:bg-rose-200"
+            >
+              <span aria-hidden>{speaking ? "🔉" : "🔈"}</span>
+            </button>
+          )}
         </SpeechBubble>
 
         <div className="flex min-h-0 w-full flex-1 items-center justify-center">
           <Bunny
             face={face}
             thinking={thinking}
-            talking={typing && !thinking}
+            talking={(typing || speaking) && !thinking}
             className="h-full max-h-96 min-h-36 w-auto drop-shadow-[0_12px_18px_rgba(160,110,120,0.18)]"
           />
         </div>
@@ -67,7 +127,28 @@ export function ChildView() {
               {lastChild.text}
             </p>
           )}
-          <MessageInput disabled={thinking} onSend={(t) => void sendChildMessage(t)} />
+          <MessageInput
+            disabled={thinking || voiceInput.state !== "idle"}
+            onSend={send}
+            mic={
+              capabilities?.stt ? (
+                <MicButton
+                  state={voiceInput.state}
+                  level={voiceInput.level}
+                  disabled={thinking}
+                  onClick={() => {
+                    if (listening) {
+                      voiceInput.stop();
+                      return;
+                    }
+                    // The bunny must be quiet, or the microphone hears her instead of the child.
+                    stopSpeaking();
+                    void voiceInput.start();
+                  }}
+                />
+              ) : null
+            }
+          />
         </div>
       </main>
     </div>

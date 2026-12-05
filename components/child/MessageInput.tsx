@@ -13,9 +13,11 @@ const QUICK_REPLIES = [
 interface MessageInputProps {
   disabled: boolean;
   onSend: (text: string) => void;
+  /** Microphone button shown at the start of the input row, when speech input is available. */
+  mic?: React.ReactNode;
 }
 
-export function MessageInput({ disabled, onSend }: MessageInputProps) {
+export function MessageInput({ disabled, onSend, mic }: MessageInputProps) {
   const [text, setText] = useState("");
 
   const send = (value: string) => {
@@ -50,6 +52,7 @@ export function MessageInput({ disabled, onSend }: MessageInputProps) {
           send(text);
         }}
       >
+        {mic}
         <label htmlFor="child-message" className="sr-only">
           Pamuk&apos;a mesaj yaz
         </label>
@@ -65,7 +68,7 @@ export function MessageInput({ disabled, onSend }: MessageInputProps) {
               send(text);
             }
           }}
-          placeholder="Pamuk'a bir şey yaz…"
+          placeholder={mic ? "Yaz ya da mikrofona dokun…" : "Pamuk'a bir şey yaz…"}
           className="font-rounded max-h-32 min-h-12 flex-1 resize-none bg-transparent px-4 py-3 text-lg font-semibold text-slate-700 outline-none placeholder:text-slate-400"
         />
         <button

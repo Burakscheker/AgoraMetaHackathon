@@ -23,6 +23,14 @@ export interface ApiError {
   code: "NO_API_KEY" | "BAD_REQUEST" | "UPSTREAM" | "TIMEOUT" | "BAD_OUTPUT";
 }
 
+/** Voice features the server has configured (`GET /api/voice`). */
+export interface VoiceCapabilities {
+  /** Speech-to-text engine, or null when speech input is off. */
+  stt: string | null;
+  /** Text-to-speech engine, or null when the server cannot speak. */
+  tts: string | null;
+}
+
 export const BUNNY_NAME = "Pamuk";
 export const MIN_AGE = 4;
 export const MAX_AGE = 12;

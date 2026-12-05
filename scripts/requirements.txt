@@ -1,0 +1,2 @@
+# Bunny voice (TTS_PROVIDER=edge). 7.2.8 was rejected by Microsoft with HTTP 403 in December 2026.
+edge-tts>=7.4.2

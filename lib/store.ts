@@ -23,8 +23,11 @@ interface AppState {
   analysisError: string | null;
   bunnyStatus: Status;
   bunnyError: string | null;
+  /** Whether the bunny reads her replies aloud. */
+  voiceEnabled: boolean;
 
   toggleView: () => void;
+  toggleVoice: () => void;
   setProfile: (p: ChildProfile) => void;
   sendChildMessage: (text: string) => Promise<void>;
   retryBunny: () => Promise<void>;
@@ -99,8 +102,11 @@ export const useApp = create<AppState>()(
         analysisError: null,
         bunnyStatus: "idle",
         bunnyError: null,
+        voiceEnabled: true,
 
         toggleView: () => set((s) => ({ view: s.view === "child" ? "supervisor" : "child" })),
+
+        toggleVoice: () => set((s) => ({ voiceEnabled: !s.voiceEnabled })),
 
         setProfile: (profile) => set({ profile }),
 
@@ -179,6 +185,7 @@ export const useApp = create<AppState>()(
         analysis: s.analysis,
         analysisModel: s.analysisModel,
         analyzedCount: s.analyzedCount,
+        voiceEnabled: s.voiceEnabled,
       }),
     },
   ),

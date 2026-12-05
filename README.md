@@ -11,6 +11,7 @@
 - Yaşa göre uyarlanan, kısa ve sıcak Türkçe yanıtlar (harf harf yazılarak)
 - Küçük çocuklar için hazır duygu düğmeleri (😊 😢 😠 😴 😟)
 - Tavşanın yüz ifadesi, son analizde okunan duyguya göre değişir
+- **Sesli konuşma:** yazamayan çocuk mikrofona dokunup konuşur, susunca kayıt kendiliğinden biter. Tavşan yanıtlarını sesli okur; ses aç/kapat ve "tekrar dinle" düğmeleri var
 
 **Supervisor Paneli**
 - Genel duygu durumu, iyi oluş skoru (0–100), mesaj sayısı, dikkat seviyesi
@@ -41,6 +42,27 @@ Uygulama http://localhost:3000 adresinde açılır. Anahtar olmadan da **Supervi
 | `LLM_PROVIDER` | İsteğe bağlı: `openrouter` ya da `groq` (anahtardan otomatik seçimi ezer). |
 | `LLM_MODEL` | İsteğe bağlı model kimliği. |
 
+### Ses
+
+Tavşanın sesi varsayılan olarak ücretsiz **edge-tts** ile üretilir (Python 3 gerekir):
+
+```bash
+pip install -r scripts/requirements.txt
+```
+
+Mikrofon için bir Groq anahtarı yeter: yukarıdaki anahtar zaten `gsk_` ile başlıyorsa ek ayar gerekmez. Mikrofon tarayıcıda yalnızca `localhost` ya da HTTPS üzerinden açılır.
+
+| Değişken | Açıklama |
+|---|---|
+| `GROQ_API_KEY` | Ses tanıma (Whisper). Ana anahtar Groq anahtarıysa gerekmez. |
+| `STT_MODEL` | Varsayılan `whisper-large-v3-turbo`. |
+| `TTS_PROVIDER` | `edge` ya da `elevenlabs`. Boş bırakılırsa `ELEVENLABS_API_KEY` varsa ElevenLabs, yoksa edge-tts. |
+| `EDGE_TTS_VOICE` / `EDGE_TTS_PITCH` / `EDGE_TTS_RATE` | Varsayılan `tr-TR-EmelNeural`, `+30Hz`, `+8%` (tavşan sesi). |
+| `PYTHON_BIN` | edge-tts'i çalıştıran Python komutu, varsayılan `python3`. |
+| `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` / `ELEVENLABS_MODEL` | ElevenLabs sesi. Model varsayılanı `eleven_multilingual_v2`. |
+
+**ElevenLabs'e geçiş:** `.env.local`'e `ELEVENLABS_API_KEY` ve `ELEVENLABS_VOICE_ID` yazmak yeterli, kod değişmez. Sağlayıcılar `lib/voice/tts.ts` içinde aynı arayüzü uygular; yeni bir ses servisi eklemek için oraya bir sağlayıcı eklenir.
+
 ## Mimari
 
 ```
@@ -68,7 +90,12 @@ Uygulama http://localhost:3000 adresinde açılır. Anahtar olmadan da **Supervi
 | `lib/prompts.ts` | Tavşan personası ve analist promptları |
 | `lib/schema.ts` | Analiz şeması (Zod → JSON Schema), normalize etme |
 | `lib/store.ts` | Uygulama durumu ve istek akışı |
-| `components/child/*` | Çocuk ekranı, tavşan, konuşma balonu |
+| `app/api/transcribe/route.ts` | Çocuğun sesli mesajını yazıya çevirir (Groq Whisper) |
+| `app/api/speak/route.ts` | Tavşanın yanıtını MP3'e çevirir (edge-tts / ElevenLabs) |
+| `app/api/voice/route.ts` | Hangi ses özelliklerinin açık olduğunu söyler |
+| `lib/voice/*` | Ses sağlayıcıları, mikrofon kaydı (sessizlikte otomatik durma), oynatma |
+| `scripts/edge_tts_stdout.py` | edge-tts yardımcı betiği (MP3'ü stdout'a yazar) |
+| `components/child/*` | Çocuk ekranı, tavşan, konuşma balonu, mikrofon düğmesi |
 | `components/supervisor/*` | Panel kartları ve grafik |
 
 ## Model Usage
@@ -98,11 +125,26 @@ Model iki ayrı rolde kullanılır:
 
 Düşük sıcaklık (0.2) analizde tutarlılık, daha yüksek sıcaklık (0.8) tavşanda doğallık sağlar.
 
+### 3. Ses (`/api/transcribe`, `/api/speak`)
+
+Dil modelinin yanında iki ses modeli kullanılır:
+
+| Görev | Sağlayıcı | Model |
+|---|---|---|
+| Konuşmayı yazıya çevirme | Groq | `whisper-large-v3-turbo` (`language: tr`) |
+| Tavşanın sesi (hackathon) | edge-tts | `tr-TR-EmelNeural`, perde +30 Hz, hız +%8 |
+| Tavşanın sesi (planlanan) | ElevenLabs | `eleven_multilingual_v2`, ayrı bir tavşan sesi |
+
+- **Whisper'ın uydurmalarına karşı:** Whisper sessiz ya da gürültülü kayıtlarda, eğitim verisindeki altyazılardan kalma cümleler üretebiliyor ("Altyazı M.K.", "İzlediğiniz için teşekkürler"). Bu yüzden 0,4 saniyeden az konuşma içeren kayıtlar hiç gönderilmiyor. Whisper'ın kendi sessizlik ölçüsüne (`no_speech_prob`, `avg_logprob`) göre boş segmentler atılıyor ve bilinen uydurma cümleler süzülüyor.
+- **Kayıt:** tarayıcıda ortam gürültüsü ilk 0,3 saniyede ölçülüyor. Çocuk sustuktan 1,3 saniye sonra kayıt kendiliğinden bitiyor, böylece küçük çocuğun ikinci kez dokunması gerekmiyor.
+- **Seslendirme:** emoji ve markdown seslendirmeden önce temizleniyor. Aynı cümleler (açılış selamı gibi) sunucuda önbellekten veriliyor, böylece ücretli sağlayıcıda kredi harcanmıyor. Sunucu sesi alınamazsa tarayıcının Türkçe sesine düşülüyor.
+
 ## Gizlilik ve sorumluluk
 
 - Pamuk **tanı aracı değildir**; yetişkinin gözlemine destek olur.
 - API anahtarı yalnızca sunucuda tutulur. Oturum verisi bu sürümde yalnızca tarayıcının localStorage'ında saklanır.
 - Mesajlar analiz için OpenRouter üzerinden model sağlayıcısına gönderilir; üretim sürümünde ebeveyn onayı ve veri işleme sözleşmesi gerekir.
+- Ses kayıtları yalnızca yazıya çevrilmek için Groq'a gönderilir, saklanmaz. Tavşanın yanıt metni seslendirme sağlayıcısına gider.
 
 ## Lisans
 

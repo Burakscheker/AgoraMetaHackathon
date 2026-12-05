@@ -28,6 +28,10 @@ export const AnalyzeRequest = z.object({
   messages: Messages,
 });
 
+export const SpeakRequest = z.object({
+  text: z.string().min(1).max(1000),
+});
+
 export function badRequest() {
   return Response.json({ error: "Geçersiz istek.", code: "BAD_REQUEST" }, { status: 400 });
 }
