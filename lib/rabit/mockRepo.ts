@@ -60,7 +60,7 @@ export const mockRepo: RabitRepo = {
     return load().questions.filter((q) => q.studentId === studentId);
   },
 
-  async submitAnswer({ questionId, studentId, transcript }) {
+  async submitAnswer({ questionId, studentId, transcript, needsAdult }) {
     const db = load();
     const answer: Answer = {
       id: crypto.randomUUID(),
@@ -69,6 +69,7 @@ export const mockRepo: RabitRepo = {
       transcript: transcript.trim().slice(0, 1000),
       status: "pending",
       createdAt: now(),
+      ...(needsAdult ? { needsAdult: true } : {}),
     };
     db.answers.push(answer);
     save(db);

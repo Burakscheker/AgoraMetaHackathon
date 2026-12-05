@@ -19,8 +19,11 @@ const review = (id: string, decision: ReviewDecision) => void repo.reviewAnswer(
 
 /** The teacher checks each transcript before it reaches the history and Glimmer's analysis. */
 export function ReviewQueue({ answers, questions, students, showStudent }: ReviewQueueProps) {
-  // Oldest first, so the queue is worked through in the order the children spoke.
-  const pending = answers.filter((a) => a.status === "pending").reverse();
+  // Oldest first, except safety signals, which jump the queue.
+  const pending = answers
+    .filter((a) => a.status === "pending")
+    .reverse()
+    .sort((a, b) => Number(b.needsAdult ?? false) - Number(a.needsAdult ?? false));
   const suspicious = answers.filter((a) => a.status === "suspicious");
   const first = pending[0];
 
@@ -109,7 +112,11 @@ function AnswerCard({
   actions: React.ReactNode;
 }) {
   return (
-    <li className={`rounded-xl p-4 ring-1 ${focused ? "bg-sky-50/60 ring-sky-200" : "bg-slate-50 ring-black/5"}`}>
+    <li
+      className={`rounded-xl p-4 ring-1 ${
+        answer.needsAdult ? "bg-red-50 ring-red-300" : focused ? "bg-sky-50/60 ring-sky-200" : "bg-slate-50 ring-black/5"
+      }`}
+    >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#666]">
         {student && (
           <span className="font-semibold text-[#191919]">
@@ -119,6 +126,12 @@ function AnswerCard({
         <span>{when(answer.createdAt)}</span>
         {question && <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-black/5">{question.kind === "followup" ? "Takip" : "Keşif"}</span>}
       </div>
+      {answer.needsAdult && (
+        <p className="mt-2 rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white">
+          ‼ Güvenlik sinyali olabilir. Rabit çocuğu bir yetişkine anlatmaya yönlendirdi. Bugün çocukla yüz yüze konuşun ve okul
+          rehberlik servisine haber verin.
+        </p>
+      )}
       {question && <p className="mt-2 text-sm text-[#666]">🐰 {question.text}</p>}
       <p className="mt-1 text-[15px] font-medium text-[#191919]">“{answer.transcript}”</p>
       <div className="mt-3 flex flex-wrap gap-2">{actions}</div>

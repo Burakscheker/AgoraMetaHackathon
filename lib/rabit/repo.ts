@@ -20,7 +20,7 @@ export interface RabitRepo {
   listQuestions(studentId: string): Promise<Question[]>;
 
   /** Stores the child's answer as "pending" until a teacher reviews it. */
-  submitAnswer(input: { questionId: string; studentId: string; transcript: string }): Promise<Answer>;
+  submitAnswer(input: { questionId: string; studentId: string; transcript: string; needsAdult?: boolean }): Promise<Answer>;
   /** Newest first. */
   listAnswers(filter?: AnswerFilter): Promise<Answer[]>;
   reviewAnswer(answerId: string, decision: ReviewDecision): Promise<void>;

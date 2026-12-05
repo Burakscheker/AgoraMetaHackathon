@@ -44,6 +44,11 @@ export interface Answer {
   status: AnswerStatus;
   createdAt: string;
   reviewedAt?: string;
+  /**
+   * Set by Rabit's live reply when the answer may describe harm, abuse or danger.
+   * The teacher sees it at once, before any review.
+   */
+  needsAdult?: boolean;
   /** Filled by the analysis pipeline after approval. */
   signal?: { emotion: Emotion; valence: number };
 }

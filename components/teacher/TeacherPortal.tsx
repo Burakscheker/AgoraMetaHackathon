@@ -37,6 +37,9 @@ async function loadClass(): Promise<ClassData> {
 }
 
 const isWaiting = (a: Answer) => a.status === "pending" || a.status === "suspicious";
+/** A safety signal from Rabit's live reply outranks any assessment until the teacher rejects that answer. */
+const hasAlert = (answers: Answer[], studentId: string) =>
+  answers.some((a) => a.studentId === studentId && a.needsAdult && a.status !== "rejected");
 
 export default function TeacherPortal() {
   const data = useRepoData("class", loadClass);
@@ -108,7 +111,13 @@ export default function TeacherPortal() {
               active={s.id === selected}
               onClick={() => select(s.id)}
               badge={waitingCount(s.id)}
-              level={data.assessments.get(s.id) ? assessmentLevel(data.assessments.get(s.id)) : undefined}
+              level={
+                hasAlert(data.answers, s.id)
+                  ? "urgent"
+                  : data.assessments.get(s.id)
+                    ? assessmentLevel(data.assessments.get(s.id))
+                    : undefined
+              }
             >
               <span aria-hidden>{s.avatar}</span> {s.name}
               <span className="text-xs text-[#999]">{s.age} yaş</span>
@@ -284,8 +293,8 @@ function ClassOverview({
         approved: mine.filter((a) => a.status === "approved").length,
         waiting: mine.filter(isWaiting).length,
         last: mine[0]?.createdAt,
-        level: assessmentLevel(data.assessments.get(s.id)),
-        assessed: Boolean(data.assessments.get(s.id)),
+        level: hasAlert(data.answers, s.id) ? ("urgent" as const) : assessmentLevel(data.assessments.get(s.id)),
+        assessed: Boolean(data.assessments.get(s.id)) || hasAlert(data.answers, s.id),
       };
     })
     // Students who need a look come first.

@@ -128,7 +128,24 @@ create table assessments  (student_id text primary key references students, summ
 
 Sağlayıcı, anahtarın önekinden otomatik seçilir. İki kurulum da aynı promptları, aynı JSON şemasını ve aynı doğrulamayı kullanır, bu yüzden model değiştirmek kod değişikliği gerektirmez. Bir model hesapta yoksa istemci sıradakine geçer ve çalışanı hatırlar. Akıl yürütme modellerinde `reasoning_effort: low` ile yanıt süresi kısa tutulur.
 
-Model iki ayrı rolde kullanılır:
+### Rabit'in iki model çağrısı (`lib/rabit/prompts.ts`, `lib/rabit/schema.ts`)
+
+**1. Soru planı (tur arası).** Yalnızca onaylı cevapları, öğretmen gözlemlerini ve son değerlendirmeyi okur; bir sonraki turun sorularını öğretmene yönelik "neden soruldu" notuyla birlikte üretir.
+- Tur akışı: ısınma, ana soru(lar), olumlu kapanış. Takip soruları yarıyı geçmez.
+- Takip sorusu konuya döner, endişeye değil: "Bugün de kimse oynamadı mı?" değil, "Bugün teneffüste neler yaptın?".
+- Çocuk mülakatı ilkeleri: açık uçlu, tek fikir, yönlendirmesiz, "neden" yok. Uzunluk yaşa göre sınırlı. Öğretmen notları çocuğa asla yansıtılmaz.
+- Değerlendirmede acil bir sinyal varsa konu sorularla araştırılmaz, yetişkine bırakılır.
+- **Structured output** (`QuestionPlanSchema`): soru, keşif/takip, yaşam alanı, gerekçe, dayandığı cevap id'leri.
+- `checkQuestionPlan` modelin bazen kaçırdığı kuralları kodla denetler: kelime sınırı, çift soru, evet/hayır, "neden", emoji, tekrar. İhlaller modele geri verilir ve bir kez onarım istenir.
+
+**2. Anlık karşılık (her cevaptan sonra).** Çocuğun cevabını soru sormadan, kendi duygu kelimesiyle yansıtır. Whisper'ın uydurduğu anlamsız metinlere genel bir teşekkürle karşılık verir.
+- `needsAdult` alanı zarar, istismar ya da tehlike sinyalini işaretler.
+- Bu durumda modelin cümlesi kullanılmaz; önceden yazılmış `SAFETY_REPLY` söylenir: cesaretini takdir eder, sır saklamak zorunda olmadığını söyler ve bir yetişkine yönlendirir.
+- Cevap öğretmen kuyruğunun en üstüne kırmızı uyarıyla düşer; öğrenci sınıf tablosunda "Acil" olarak görünür.
+
+Groq `gpt-oss-120b` ile 3 öğrenci için plan, 6 senaryo için anlık karşılık test edildi. Senaryolar: olumlu, üzgün, Whisper uydurması, arkadaş kavgası, küslük, şiddet beyanı.
+
+İlk sürümde model iki ayrı rolde kullanılıyordu:
 
 ### 1. Tavşan karakteri (`/api/chat`)
 - Sistem promptu tavşanın kişiliğini, Türkçe konuşmasını ve **çocuğun yaşına göre** cümle uzunluğunu belirler (4–6 / 7–9 / 10–12 yaş).
