@@ -1,0 +1,71 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { signIn, signInDemo } from '@/lib/auth';
+import { friendlyError } from '@/lib/errors';
+import { Body, Card, Field, Ghost, H1, H3, Mono, Notice, Pill, Screen, Small } from '@/ui/components';
+import { C } from '@/ui/theme';
+
+export default function SignInScreen() {
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState<'demo' | 'email' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (kind: 'demo' | 'email', action: () => Promise<void>) => {
+    setBusy(kind);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Screen>
+      <View style={{ gap: 10, marginTop: 24 }}>
+        <Mono>HealthOps</Mono>
+        <H1>Simulate before you change.</H1>
+        <Body style={{ color: C.mute }}>
+          Test one habit change against your own sleep and day data, see two futures as honest ranges, and share the good days.
+        </Body>
+      </View>
+
+      {error && <Notice tone="error">{error}</Notice>}
+
+      <Card>
+        <H3>Try it now</H3>
+        <Small>Opens a demo account filled with Ece’s 30 synthetic nights. Nothing to type.</Small>
+        <Pill label="Try with demo data" onPress={() => run('demo', signInDemo)} loading={busy === 'demo'} disabled={busy !== null} />
+      </Card>
+
+      <Card>
+        <H3>Sign in</H3>
+        <Field
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+        />
+        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" />
+        <Pill
+          label="Sign in"
+          onPress={() => run('email', () => signIn(email, password))}
+          loading={busy === 'email'}
+          disabled={busy !== null || !email || !password}
+        />
+        <Ghost label="Create an account" onPress={() => router.push('/sign-up')} />
+      </Card>
+
+      <Small>Habits only: no drugs, no doses, no diagnosis. Not medical advice.</Small>
+    </Screen>
+  );
+}

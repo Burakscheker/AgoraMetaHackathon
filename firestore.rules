@@ -1,0 +1,56 @@
+rules_version = '2';
+
+// HealthOps access rules. Paste into Firebase console → Firestore → Rules → Publish,
+// or deploy with `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Public profile: name, avatar, points, badges. Everyone signed in can read it
+    // (feed, leaderboard); only the owner writes it.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid) && request.resource.data.points == 0;
+      allow update: if isOwner(uid);
+
+      // Nights, meals, events, settings: private to the owner.
+      match /{collection}/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    match /posts/{postId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.likeCount == 0
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 500;
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      // Only likeCount may change, by exactly one, together with the caller's like document.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+        && (
+          (request.resource.data.likeCount == resource.data.likeCount + 1
+            && !exists(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+          ||
+          (request.resource.data.likeCount == resource.data.likeCount - 1
+            && exists(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+        );
+
+      // One like per person: the document id is the liker's uid.
+      match /likes/{uid} {
+        allow read: if signedIn();
+        allow create, delete: if isOwner(uid);
+      }
+    }
+  }
+}
