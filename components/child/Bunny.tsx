@@ -23,7 +23,7 @@ export function Bunny({ face, thinking = false, talking = false, className }: Bu
       viewBox="0 0 300 370"
       className={className}
       role="img"
-      aria-label={thinking ? "Pamuk düşünüyor" : "Pamuk"}
+      aria-label={thinking ? "Rabit düşünüyor" : "Rabit"}
     >
       <ellipse cx="150" cy="356" rx="105" ry="10" fill="#000" opacity="0.07" />
       <g className={motion}>

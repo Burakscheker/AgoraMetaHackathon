@@ -97,7 +97,7 @@ async function completeWith(
       headers: {
         Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
-        "X-Title": "Pamuk",
+        "X-Title": "Rabit",
       },
       body: JSON.stringify({
         model,

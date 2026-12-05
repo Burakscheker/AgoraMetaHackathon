@@ -31,6 +31,6 @@ export interface VoiceCapabilities {
   tts: string | null;
 }
 
-export const BUNNY_NAME = "Pamuk";
+export const BUNNY_NAME = "Rabit";
 export const MIN_AGE = 4;
 export const MAX_AGE = 12;

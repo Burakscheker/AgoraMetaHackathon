@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   }
 }
 
-/** Drop a leading "Pamuk:" label or wrapping quotes the model sometimes adds. */
+/** Drop a leading "Rabit:" label or wrapping quotes the model sometimes adds. */
 function cleanReply(text: string): string {
   return text
     .replace(new RegExp(`^\\s*\\**${BUNNY_NAME}\\**\\s*:\\s*`, "i"), "")

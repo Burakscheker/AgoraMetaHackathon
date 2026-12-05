@@ -1,28 +1,27 @@
-# 🐰 Pamuk: Çocuğun duygusal arkadaşı
+# 🐰 Rabit: Çocuğu dinleyen tavşan
 
 **Case: A2, Health & Wellbeing** · Meta & YTU Startup House Student Hackathon 2026
 
-Çocuklar duygularını yetişkinlere her zaman anlatamaz; ebeveynler ve okul psikolojik danışmanları ise sorunları çoğu zaman geç fark eder. **Pamuk**, çocuğun yazışarak gününü anlattığı sevimli bir peluş tavşandır. Arka planda Meta'nın **Muse Glimmer** modeli hem tavşanı konuşturur hem de çocuğun yanıtlarını analiz eder. Sonuçlar yetişkine ayrı bir **Supervisor Paneli**nde sunulur.
+Çocuklar duygularını yetişkinlere her zaman anlatamaz; öğretmenler ve aileler sorunları çoğu zaman geç fark eder. **Rabit**, çocuğa sesli sorular soran sevimli bir tavşandır. Çocuk konuşarak cevap verir, öğretmen cevabın yazıya doğru geçtiğini onaylar, Meta'nın **Muse Glimmer** modeli onaylı cevaplardan ve öğretmen gözlemlerinden **kesinlik iddia etmeyen** olası örüntüler çıkarır ve bir sonraki keşif ya da takip sorusunu seçer.
 
 ## Özellikler
 
-**Çocuk ekranı**
-- Göz kırpan, kulak sallayan, düşünürken sallanan, konuşurken zıplayan SVG peluş tavşan
-- Yaşa göre uyarlanan, kısa ve sıcak Türkçe yanıtlar (harf harf yazılarak)
-- Küçük çocuklar için hazır duygu düğmeleri (😊 😢 😠 😴 😟)
-- Tavşanın yüz ifadesi, son analizde okunan duyguya göre değişir
-- **Sesli konuşma:** yazamayan çocuk mikrofona dokunup konuşur, susunca kayıt kendiliğinden biter. Tavşan yanıtlarını sesli okur; ses aç/kapat ve "tekrar dinle" düğmeleri var
+**Öğrenci portalı** (`/ogrenci`)
+- Cihazda "Kimsin?" seçimi, ardından Rabit'le soru-cevap turu (tur başına 3 soru, havuçlarla ilerleme)
+- Rabit soruyu sesli sorar; **konuşması bitince mikrofon kendiliğinden açılır**, çocuk susunca kayıt kendiliğinden biter. Bas-konuş yok
+- Mikrofon yoksa ya da izin verilmediyse yazarak cevap verilebilir
+- Çocuk onay sürecini görmez; Rabit her cevaba yargılamadan teşekkür eder
+- Oyun/hikâye katmanı için ayrılmış `ActivitySlot` (tasarımı sürüyor)
 
-**Supervisor Paneli**
-- Genel duygu durumu, iyi oluş skoru (0–100), mesaj sayısı, dikkat seviyesi
-- Mesaj mesaj duygu seyri grafiği
-- Tekrar eden temalar
-- Dikkat gerektiren sinyaller: seviye (İzle / Dikkat / Acil), gerekçe ve çocuğun kendi cümlesinden alıntı
-- Oturum özeti ve "bugün çocukla nasıl konuşabilirsiniz?" önerileri
-- Her mesajın yanında duygu etiketiyle konuşma dökümü
-- Çocuk adı/yaşı ayarı, demo verisi, oturumu sıfırlama
+**Öğretmen portalı** (`/ogretmen`)
+- **Onay kuyruğu:** her cevap, sorulan soruyla birlikte gelir. Onayla / Şüpheli / Reddet (klavye: `O` / `Ş` / `R`). Reddedilen cevap geçmişe ve analize girmez; şüpheliler yeniden inceleme listesinde bekler
+- **Bulgular:** özet, sonraki adım, olası örüntüler (her biri dayandığı onaylı cevaplara bağlı, tıklayınca geçmişte açılır), tema dağılımı, cevaplardaki duygu seyri, yetişkinin merak edebileceği açık uçlu sorular
+- **Gözlemler:** öğretmenin sınıfta gördükleri; bir sonraki değerlendirmeye girer
+- **Geçmiş:** Rabit'in sorduğu her soru (keşif / takip, neden sorulduğu) ve gelen cevaplar
+- **Sınıf geneli:** öğrencileri dikkat seviyesine göre sıralayan tablo ve tüm sınıfın onay kuyruğu
+- **"Çocuklar hakkında sor"** kutusu: tool calling ile veri çeken ve aksiyon alan asistan için arayüz (backend `POST /api/ask`)
 
-İki ekran arasında sağ üstteki tuşla geçilir.
+İki portal farklı cihazlarda açılır; demo sürümünde aynı tarayıcının iki sekmesi birbirini canlı günceller.
 
 ## Çalıştırma
 
@@ -34,7 +33,7 @@ cp .env.example .env.local     # sonra OPENROUTER_API_KEY değerine anahtarı ya
 npm run dev
 ```
 
-Uygulama http://localhost:3000 adresinde açılır. Anahtar olmadan da **Supervisor Paneli → Demo verisi yükle** ile hazır bir örnek oturum incelenebilir.
+Uygulama http://localhost:3000 adresinde açılır. Öğrenci portalını bir sekmede (`/ogrenci`), öğretmen portalını başka bir sekmede (`/ogretmen`) açın. Örnek sınıf ilk açılışta yüklenir; anahtar olmadan da öğretmen portalı ve yazılı cevaplar çalışır. **Demo verisini sıfırla** örnek sınıfı geri getirir.
 
 | Değişken | Açıklama |
 |---|---|
@@ -66,37 +65,57 @@ Mikrofon için bir Groq anahtarı yeter: yukarıdaki anahtar zaten `gsk_` ile ba
 ## Mimari
 
 ```
-┌────────────── Tarayıcı (Next.js client) ──────────────┐
-│  Çocuk ekranı  ⇄  [tuş]  ⇄  Supervisor Paneli          │
-│        │      Zustand store + localStorage      ▲      │
-└────────┼────────────────────────────────────────┼──────┘
-         │ POST /api/chat                          │ analiz (JSON)
-         │ POST /api/analyze  (paralel)            │
-┌────────▼──────── Next.js Route Handlers ────────┴──────┐
-│  Zod ile istek doğrulama → prompt oluşturma            │
-│  lib/llm.ts → OpenRouter (Muse Glimmer) / Groq (MVP)    │
-└────────────────────────────────────────────────────────┘
+ Öğrenci portalı                         Öğretmen portalı
+ soru → TTS → mikrofon → STT             onay kuyruğu · gözlem · bulgular
+        │ submitAnswer (pending)              ▲ reviewAnswer / addObservation
+        ▼                                     │
+ ┌──────────── RabitRepo (lib/rabit/repo.ts) ────────────┐
+ │ bugün: mockRepo (localStorage, sekmeler arası senkron) │
+ │ sonra: Supabase (Postgres + Realtime)                  │
+ └───────────────────────┬───────────────────────────────┘
+                         ▼ onaylı cevaplar + geçmiş + gözlemler
+               Muse Glimmer pipeline
+               → değerlendirme kaydı (örüntü, dayanak, sonraki adım)
+               → sıradaki keşif / takip sorusu
 ```
 
-- **Next.js 16 (App Router) + TypeScript + Tailwind CSS 4**
-- **Zustand** (localStorage'da kalıcı oturum), **Zod** (istek ve model çıktısı doğrulama), **Recharts** (grafik)
-- Her çocuk mesajından sonra iki istek **paralel** gider: tavşanın yanıtı ve güncel analiz. Analiz gecikse bile sohbet akar; yalnızca en yeni analiz isteğinin sonucu yazılır.
+- **Next.js 16 (App Router) + TypeScript + Tailwind CSS 4**, **Zod**, **Recharts**, **Zustand** (yalnızca cihaz tercihleri)
+- Arayüz veriye yalnızca `RabitRepo` arayüzü üzerinden erişir. Supabase uygulaması aynı arayüzü uygulayıp `repo.ts`'teki tek satırı değiştirir; bileşenler değişmez.
 
 | Klasör / dosya | Görev |
 |---|---|
-| `app/api/chat/route.ts` | Tavşan yanıtı |
-| `app/api/analyze/route.ts` | Yapılandırılmış duygu analizi |
+| `lib/rabit/types.ts` | Veri sözleşmesi: öğrenci, soru, cevap, gözlem, değerlendirme |
+| `lib/rabit/repo.ts` | `RabitRepo` arayüzü ve etkin uygulama |
+| `lib/rabit/mockRepo.ts`, `seed.ts` | Tarayıcıda çalışan demo veritabanı ve örnek sınıf |
+| `lib/rabit/useRepoData.ts` | Veriyi yükleyen ve değişince yenileyen hook |
+| `components/student/*` | Öğrenci portalı: öğrenci seçimi, soru-cevap turu |
+| `components/teacher/*` | Öğretmen portalı: onay kuyruğu, bulgular, gözlemler, geçmiş, sor kutusu |
+| `components/child/*` | Tavşan, konuşma balonu, mikrofon düğmesi, cevap kutusu |
+| `app/api/transcribe`, `app/api/speak`, `app/api/voice` | Konuşmayı yazıya çevirme (Groq Whisper), seslendirme (edge-tts / ElevenLabs) |
+| `app/api/chat`, `app/api/analyze`, `lib/prompts.ts`, `lib/schema.ts` | İlk sürümün tavşan ve analist uçları; Glimmer pipeline'ı için temel |
 | `lib/llm.ts` | OpenAI uyumlu model istemcisi: sağlayıcı seçimi, model yedekleme, zaman aşımı, JSON ayıklama |
-| `lib/prompts.ts` | Tavşan personası ve analist promptları |
-| `lib/schema.ts` | Analiz şeması (Zod → JSON Schema), normalize etme |
-| `lib/store.ts` | Uygulama durumu ve istek akışı |
-| `app/api/transcribe/route.ts` | Çocuğun sesli mesajını yazıya çevirir (Groq Whisper) |
-| `app/api/speak/route.ts` | Tavşanın yanıtını MP3'e çevirir (edge-tts / ElevenLabs) |
-| `app/api/voice/route.ts` | Hangi ses özelliklerinin açık olduğunu söyler |
-| `lib/voice/*` | Ses sağlayıcıları, mikrofon kaydı (sessizlikte otomatik durma), oynatma |
-| `scripts/edge_tts_stdout.py` | edge-tts yardımcı betiği (MP3'ü stdout'a yazar) |
-| `components/child/*` | Çocuk ekranı, tavşan, konuşma balonu, mikrofon düğmesi |
-| `components/supervisor/*` | Panel kartları ve grafik |
+| `lib/voice/*`, `scripts/edge_tts_stdout.py` | Ses sağlayıcıları, mikrofon kaydı (sessizlikte otomatik durma), oynatma |
+
+### Veri sözleşmesi (Supabase için önerilen tablolar)
+
+Alan adları `lib/rabit/types.ts` ile aynıdır; zamanlar `timestamptz`.
+
+```sql
+create table students     (id text primary key, name text not null, age int not null, class_id text not null, avatar text);
+create table questions    (id text primary key, student_id text references students, text text not null,
+                           kind text check (kind in ('explore','followup')), reason text, created_at timestamptz default now());
+create table answers      (id text primary key, question_id text references questions, student_id text references students,
+                           transcript text not null,
+                           status text check (status in ('pending','approved','rejected','suspicious')) default 'pending',
+                           signal jsonb, created_at timestamptz default now(), reviewed_at timestamptz);
+create table observations (id text primary key, student_id text references students, text text not null, created_at timestamptz default now());
+create table assessments  (student_id text primary key references students, summary text, patterns jsonb, themes jsonb,
+                           next_step text, open_questions jsonb, model text, updated_at timestamptz);
+```
+
+- `nextQuestion`: öğrencinin cevaplanmamış en eski sorusu; yoksa pipeline yeni bir soru üretir.
+- `subscribe`: Supabase Realtime ile `answers`, `observations`, `assessments` tablolarındaki değişiklikleri dinler.
+- Analiz yalnızca `status = 'approved'` cevapları okur.
 
 ## Model Usage
 
@@ -112,7 +131,7 @@ Sağlayıcı, anahtarın önekinden otomatik seçilir. İki kurulum da aynı pro
 Model iki ayrı rolde kullanılır:
 
 ### 1. Tavşan karakteri (`/api/chat`)
-- Sistem promptu Pamuk'un kişiliğini, Türkçe konuşmasını ve **çocuğun yaşına göre** cümle uzunluğunu belirler (4–6 / 7–9 / 10–12 yaş).
+- Sistem promptu tavşanın kişiliğini, Türkçe konuşmasını ve **çocuğun yaşına göre** cümle uzunluğunu belirler (4–6 / 7–9 / 10–12 yaş).
 - Duygu odaklı iletişim ilkeleri: duyguyu yansıtma ve onaylama, yanıt başına en fazla bir açık uçlu soru, yargılamama.
 - **Güvenlik sınırları:** kişisel bilgi istememe, teşhis koymama, sır tutma sözü vermeme; zarar/istismar/tehlike sinyalinde çocuğu güvendiği bir büyüğe yönlendirme.
 - **Geri besleme döngüsü:** analiz modelinin son okuduğu duygu ve dikkat seviyesi, tavşanın bir sonraki yanıtının sistem promptuna gizli bir not olarak eklenir. Örneğin çocuk endişeliyse tavşan daha sakinleştirici konuşur.
@@ -141,8 +160,9 @@ Dil modelinin yanında iki ses modeli kullanılır:
 
 ## Gizlilik ve sorumluluk
 
-- Pamuk **tanı aracı değildir**; yetişkinin gözlemine destek olur.
-- API anahtarı yalnızca sunucuda tutulur. Oturum verisi bu sürümde yalnızca tarayıcının localStorage'ında saklanır.
+- Rabit **tanı aracı değildir**; öğretmenin gözlemine destek olur. Bulgular olasılık diliyle yazılır ve her biri dayandığı cevaba bağlıdır.
+- Konuşmadan yazıya çevirinin hatası analize sızmasın diye her cevap öğretmen onayından geçer.
+- API anahtarı yalnızca sunucuda tutulur. Demo sürümünde veri yalnızca tarayıcının localStorage'ında saklanır.
 - Mesajlar analiz için OpenRouter üzerinden model sağlayıcısına gönderilir; üretim sürümünde ebeveyn onayı ve veri işleme sözleşmesi gerekir.
 - Ses kayıtları yalnızca yazıya çevrilmek için Groq'a gönderilir, saklanmaz. Tavşanın yanıt metni seslendirme sağlayıcısına gider.
 

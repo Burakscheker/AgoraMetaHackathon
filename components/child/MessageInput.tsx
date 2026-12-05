@@ -2,14 +2,6 @@
 
 import { useState } from "react";
 
-const QUICK_REPLIES = [
-  { emoji: "😊", text: "Bugün mutluyum!" },
-  { emoji: "😢", text: "Biraz üzgünüm." },
-  { emoji: "😠", text: "Kızgınım." },
-  { emoji: "😴", text: "Çok yorgunum." },
-  { emoji: "😟", text: "Biraz endişeliyim." },
-];
-
 interface MessageInputProps {
   disabled: boolean;
   onSend: (text: string) => void;
@@ -27,24 +19,7 @@ export function MessageInput({ disabled, onSend, mic }: MessageInputProps) {
   };
 
   return (
-    <div className="w-full max-w-xl space-y-3">
-      <div className="flex flex-wrap justify-center gap-2">
-        {QUICK_REPLIES.map((q) => (
-          <button
-            key={q.text}
-            type="button"
-            disabled={disabled}
-            onClick={() => send(q.text)}
-            className="font-rounded rounded-full bg-white/80 px-3.5 py-1.5 text-sm font-bold text-slate-600 shadow-sm ring-1 ring-rose-100 transition hover:-translate-y-0.5 hover:bg-white disabled:opacity-50"
-          >
-            <span className="mr-1" aria-hidden>
-              {q.emoji}
-            </span>
-            {q.text}
-          </button>
-        ))}
-      </div>
-
+    <div className="w-full max-w-xl">
       <form
         className="flex items-end gap-2 rounded-[1.75rem] bg-white p-2 shadow-[0_10px_30px_-12px_rgba(190,120,140,0.45)] ring-1 ring-rose-100 focus-within:ring-2 focus-within:ring-rose-300"
         onSubmit={(e) => {
@@ -54,7 +29,7 @@ export function MessageInput({ disabled, onSend, mic }: MessageInputProps) {
       >
         {mic}
         <label htmlFor="child-message" className="sr-only">
-          Pamuk&apos;a mesaj yaz
+          Rabit&apos;e cevap yaz
         </label>
         <textarea
           id="child-message"
@@ -68,7 +43,7 @@ export function MessageInput({ disabled, onSend, mic }: MessageInputProps) {
               send(text);
             }
           }}
-          placeholder={mic ? "Yaz ya da mikrofona dokun…" : "Pamuk'a bir şey yaz…"}
+          placeholder={mic ? "Yaz ya da mikrofona dokun…" : "Rabit'e bir şey yaz…"}
           className="font-rounded max-h-32 min-h-12 flex-1 resize-none bg-transparent px-4 py-3 text-lg font-semibold text-slate-700 outline-none placeholder:text-slate-400"
         />
         <button

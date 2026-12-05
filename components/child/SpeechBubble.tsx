@@ -15,7 +15,7 @@ export function SpeechBubble({ text, thinking, onTypingChange, children }: Speec
   return (
     <div className="pop-in relative w-full max-w-xl rounded-[2rem] bg-white px-7 py-5 text-center shadow-[0_10px_30px_-12px_rgba(190,120,140,0.45)] ring-1 ring-rose-100">
       {thinking ? (
-        <div className="flex h-9 items-center justify-center gap-2" aria-label="Pamuk düşünüyor">
+        <div className="flex h-9 items-center justify-center gap-2" aria-label="Rabit düşünüyor">
           {[0, 1, 2].map((i) => (
             <span
               key={i}

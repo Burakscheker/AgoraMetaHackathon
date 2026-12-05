@@ -9,9 +9,9 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: "Pamuk · Çocuğun duygusal arkadaşı",
+  title: "Rabit · Çocuğu dinleyen tavşan",
   description:
-    "Çocuklar peluş tavşan Pamuk ile yazışır; Meta Muse Glimmer konuşmayı analiz eder ve ebeveyne/danışmana duygusal iyi oluş içgörüleri sunar.",
+    "Çocuklar tavşan Rabit ile sesli konuşur; öğretmen cevapları onaylar, Meta Muse Glimmer onaylı cevaplardan açık uçlu bulgular ve sıradaki soruyu çıkarır.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

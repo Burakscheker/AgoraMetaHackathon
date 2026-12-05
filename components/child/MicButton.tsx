@@ -22,7 +22,7 @@ export function MicButton({ active, state, level, disabled, onClick }: MicButton
       onClick={onClick}
       disabled={disabled && !active}
       aria-pressed={active}
-      aria-label={active ? "Sesli sohbeti bitir" : "Pamuk'la sesli konuş"}
+      aria-label={active ? "Dinlemeyi durdur" : "Rabit seni dinlesin"}
       className={`relative isolate grid h-12 w-12 shrink-0 place-items-center rounded-full text-white shadow-md transition disabled:scale-100 disabled:bg-sky-200 ${
         active ? "bg-rose-500 hover:bg-rose-600" : "bg-sky-400 hover:scale-105 hover:bg-sky-500"
       }`}
