@@ -32,6 +32,8 @@ const FOLLOW_UP_KEY = 'agora.followup.asked';
 /** What the chat screen knows live: the profile, the closed days and today's log. */
 export interface Live {
   uid: string;
+  /** The day `todayLog` belongs to (yyyy-mm-dd). */
+  date: string;
   profile: WithId<UserProfile>;
   days: DayDoc[];
   todayLog: LogEntry;
@@ -59,7 +61,9 @@ export function withdraw(old: Live): void {
 
 function readyNow(uid: string): Live | null {
   const s = current();
-  return live?.uid === uid && s.uid === uid && (s.setup !== undefined || s.setupError !== null) ? live : null;
+  // Right after midnight the screen may still hold yesterday's log: wait for it to hand over today's.
+  const fresh = live?.uid === uid && live.date === isoDay();
+  return fresh && s.uid === uid && (s.setup !== undefined || s.setupError !== null) ? live : null;
 }
 
 /** Waits until the screen's data and the health setup have loaded. */

@@ -6,5 +6,10 @@ import { C } from '@/ui/theme';
 export const unstable_settings = { anchor: 'index' };
 
 export default function TabStackLayout() {
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
+      {/* One estimate at a time: a photo taken while one is open reuses it (it shows the newest draft) instead of stacking a second. */}
+      <Stack.Screen name="estimate" dangerouslySingular />
+    </Stack>
+  );
 }

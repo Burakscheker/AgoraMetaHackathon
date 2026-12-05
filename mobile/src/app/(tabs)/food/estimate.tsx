@@ -13,7 +13,8 @@ import { estimateMealText } from '@/services/ai';
 import type { EstimatedItem } from '@/services/ai';
 import { hasPortion, portionLabel, scaleItem, stepAmount, totalsOf } from '@/services/portions';
 import { recordActivity } from '@/services/scoring';
-import { clearDraft, currentDraft } from '@/state/mealDraft';
+import { clearDraft, currentDraft, useLatestDraft } from '@/state/mealDraft';
+import type { MealDraft } from '@/state/mealDraft';
 import { BackLink, Button, Card, EmptyState, Field, H2, ListCard, Notice, Row, Screen, Small, Tag } from '@/ui/components';
 import { Glyph } from '@/ui/icons';
 import { C, num, PAD, S, typo } from '@/ui/theme';
@@ -34,9 +35,14 @@ const toLines = (items: readonly EstimatedItem[], prefix: string): Line[] =>
 
 /** Öğün tahmini: the foods found in the photo (or the typed meal), portions to fix, then saved to today. */
 export default function MealEstimateScreen() {
+  const draft = useLatestDraft();
+  // A newer photo replaces the estimate on screen: everything below starts over for it, so Kaydet saves what is shown.
+  return <MealEstimate key={draft?.id ?? 0} draft={draft} />;
+}
+
+function MealEstimate({ draft }: { draft: MealDraft | null }) {
   const router = useRouter();
   const { uid, profile } = useSignedIn();
-  const [draft] = useState(currentDraft);
   const [estimate, setEstimate] = useState<{ model: string; notes: string[]; emptyNote: string | null } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
@@ -49,6 +55,14 @@ export default function MealEstimateScreen() {
   // Block a second tap before the buttons re-render as busy: a duplicate would save the meal, or add the foods, twice.
   const saveLock = useRef(false);
   const addLock = useRef(false);
+  // False once a newer photo took this estimate's place: a save still running must not close the new one.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!draft) return;
@@ -147,6 +161,7 @@ export default function MealEstimateScreen() {
     }
     if (currentDraft()?.id === draft.id) clearDraft();
     if (badges.length) Alert.alert('Yeni rozet', badges.join(', '));
+    if (!mounted.current) return;
     if (router.canGoBack()) router.back();
     else router.replace('/food');
   };

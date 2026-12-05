@@ -29,23 +29,26 @@ export default function ChatScreen() {
   const params = useLocalSearchParams<{ q?: string; intent?: string }>();
   const { uid, profile } = useSignedIn();
   const chat = useChat(uid);
+  // Past midnight the screen moves to the new day's log; keyed by uid alone it kept reading yesterday's.
+  const today = useToday();
   const days = useLive(uid, watchDays(uid), []);
-  const log = useLive(uid, watchDayLog(uid), {});
+  const log = useLive(`${uid}|${today}`, watchDayLog(uid, today), {});
   const [text, setText] = useState('');
   const input = useRef<TextInputInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const opened = useRef(false);
 
+  // Also on a new day: it starts the day's conversation with the setup kept, so "Günü kapat" stays offered.
   useEffect(() => {
     loadSetup(uid);
-  }, [uid]);
+  }, [uid, today]);
 
   useEffect(() => {
     if (!profile || days.loading || log.loading) return;
-    const live = { uid, profile, days: days.data, todayLog: log.data };
+    const live = { uid, date: today, profile, days: days.data, todayLog: log.data };
     provide(live);
     return () => withdraw(live);
-  }, [uid, profile, days.loading, days.data, log.loading, log.data]);
+  }, [uid, today, profile, days.loading, days.data, log.loading, log.data]);
 
   // The params are handled once per opening; the conversation itself lives in the store.
   useEffect(() => {
@@ -54,7 +57,6 @@ export default function ChatScreen() {
     open(uid, { q: params.q, intent: params.intent });
   }, [uid, params.q, params.intent]);
 
-  const today = useToday();
   const canClose =
     Boolean(chat.setup) && profile?.healthScore !== undefined && !days.loading && !chat.closedToday && !days.data.some((d) => d.date === today);
   // In the evening closing the day comes first.
