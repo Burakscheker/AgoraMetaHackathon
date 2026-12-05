@@ -1,6 +1,7 @@
 import type { MealItem } from '@/data/types';
 import { parseWhatIf } from '@/engine';
 import type { Lever, WhatIfSummary } from '@/engine';
+import { auth } from '@/lib/firebase';
 
 /**
  * Everything the app asks a language model goes through this file.
@@ -90,14 +91,18 @@ export const mockAi: AiService = {
 
 const AI_URL = process.env.EXPO_PUBLIC_AI_URL?.replace(/\/$/, '');
 
+/** Calls the server (server/app/api) as the signed-in user; it verifies the Firebase ID token. */
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${AI_URL}${path}`, {
+  const token = await auth.currentUser?.getIdToken();
+  const res = await fetch(`${AI_URL}/api${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`AI service ${path} answered ${res.status}.`);
-  return (await res.json()) as T;
+  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  // The server's error messages are written to be shown to the person.
+  if (!res.ok || !data) throw new Error(data?.error ?? `AI service ${path} answered ${res.status}.`);
+  return data;
 }
 
 export const httpAi: AiService = {
