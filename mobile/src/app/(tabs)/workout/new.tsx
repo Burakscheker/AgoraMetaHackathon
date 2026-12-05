@@ -30,9 +30,17 @@ const DEFAULT_WEIGHT_KG = 70;
 
 const bodyWeight = (setup: HealthSetupDoc | null) => setup?.body?.weightKg || null;
 
+/** How long a save waits for the survey's weight before using the default; a slow connection must not hold the save. */
+const WEIGHT_WAIT_MS = 4000;
+
 /** The weight for the saved kcal estimate. A save before the survey has loaded reads it first instead of quietly using 70 kg. */
 async function weightForSave(uid: string, health: { setup: HealthSetupDoc | null; loading: boolean }): Promise<number> {
-  const setup = health.loading ? await getHealthSetup(uid).catch(() => null) : health.setup;
+  const setup = health.loading
+    ? await Promise.race([
+        getHealthSetup(uid).catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), WEIGHT_WAIT_MS)),
+      ])
+    : health.setup;
   return bodyWeight(setup) ?? DEFAULT_WEIGHT_KG;
 }
 
@@ -64,7 +72,8 @@ export default function AddWorkoutScreen() {
   const minutes = parseMinutes(text);
   const problem = minutesProblem(text, tried);
   const weight = bodyWeight(health.setup);
-  const kcal = minutes === null || health.loading ? null : workoutKcal(type, minutes, intensity, weight ?? DEFAULT_WEIGHT_KG);
+  // Shown at once with the default weight and refined when the survey's arrives: waiting for it left every duration at "–".
+  const kcal = minutes === null ? null : workoutKcal(type, minutes, intensity, weight ?? DEFAULT_WEIGHT_KG);
   const kcalLine = kcal === null ? 'Yaklaşık – kcal' : `Yaklaşık ${n0(kcal)} kcal${weight === null ? ` (${DEFAULT_WEIGHT_KG} kg varsayıldı)` : ''}`;
   const scoreLine =
     ago > 0
