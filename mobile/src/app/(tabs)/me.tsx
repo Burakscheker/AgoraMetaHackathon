@@ -8,7 +8,7 @@ import { signOutUser, useAuth, useSignedIn } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { aiMode } from '@/services/ai';
 import { BADGES } from '@/services/scoring';
-import { Avatar, Card, Ghost, H2, H3, Mono, Notice, Row, Screen, Small } from '@/ui/components';
+import { Avatar, Card, Ghost, H2, H3, Mono, Notice, Pill, Row, Screen, Small } from '@/ui/components';
 import { C, S } from '@/ui/theme';
 
 export default function MeScreen() {
@@ -26,10 +26,29 @@ export default function MeScreen() {
         <View style={{ flex: 1 }}>
           <H2>{author.displayName}</H2>
           <Small>
-            {profile?.points ?? 0} points · {earned.size} of {BADGES.length} badges
+            {profile?.points ?? 0} XP · {earned.size} of {BADGES.length} badges
           </Small>
         </View>
       </Row>
+
+      <Card>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+          <View>
+            <Mono>Health score</Mono>
+            <Text style={styles.score}>{profile?.healthScore !== undefined ? Math.round(profile.healthScore) : '–'}</Text>
+            <Small>{profile?.healthScore !== undefined ? `out of 1000 · last update ${profile.scoreDate ?? ''}` : 'Take the two-minute survey to get your starting score.'}</Small>
+          </View>
+        </Row>
+        {profile?.healthScore !== undefined ? (
+          <Row style={{ flexWrap: 'wrap' }}>
+            <Pill label="Daily check-in" onPress={() => router.push('/health/checkin')} />
+            <Ghost small label="Redo survey" onPress={() => router.push('/health/setup')} />
+          </Row>
+        ) : (
+          <Pill label="Get my health score" onPress={() => router.push('/health/setup')} />
+        )}
+        <Small>Built from your body, tobacco and lifestyle answers, then nudged every day by meals, sleep, activity, water, tobacco and alcohol.</Small>
+      </Card>
 
       <Card>
         <H3>Badges</H3>
@@ -64,7 +83,7 @@ export default function MeScreen() {
 
       <Card>
         <H3>Leaderboard</H3>
-        <Small>Points from simulations, logged nights, meals, posts and shares.</Small>
+        <Small>Everyone’s health score, highest first.</Small>
         <Ghost label="Open leaderboard" onPress={() => router.push('/leaderboard')} />
       </Card>
 
@@ -72,7 +91,7 @@ export default function MeScreen() {
         <Mono>This build</Mono>
         <Small>Data: Firebase Authentication and Firestore.</Small>
         <Small>AI: {aiMode === 'mock' ? 'offline mock. Set EXPO_PUBLIC_AI_URL to connect the AI service.' : 'connected to the AI service.'}</Small>
-        <Small>Scoring: placeholder rules in services/scoring.ts.</Small>
+        <Small>Health score: server/lib/scoring. XP and badges: services/scoring.ts.</Small>
       </Card>
 
       {user?.isAnonymous && <Small>This is a demo account: once you sign out, it cannot be opened again.</Small>}
@@ -82,6 +101,7 @@ export default function MeScreen() {
 }
 
 const styles = StyleSheet.create({
+  score: { fontSize: 48, lineHeight: 54, letterSpacing: -1.5, color: C.acc, fontVariant: ['tabular-nums'] },
   badge: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   night: { borderTopWidth: 1, borderTopColor: C.line, paddingTop: S.sm, gap: S.md },
   nightDate: { width: 48, fontSize: 14, color: C.mute, fontVariant: ['tabular-nums'] },

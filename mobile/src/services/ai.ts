@@ -1,7 +1,7 @@
-import type { MealItem } from '@/data/types';
+import type { MealItem, NutritionTotals } from '@/data/types';
 import { parseWhatIf } from '@/engine';
 import type { Lever, WhatIfSummary } from '@/engine';
-import { auth } from '@/lib/firebase';
+import { apiPost, SERVER_URL } from './api';
 
 /**
  * Everything the app asks a language model goes through this file.
@@ -26,6 +26,8 @@ export interface MealEstimate {
   model: string;
   /** Shown under the estimate, e.g. "portion size is a guess". */
   note?: string;
+  /** Full nutrition from the server's food table; the day score uses it. Absent in the mock. */
+  totals?: NutritionTotals;
 }
 
 export interface WhatIfParse {
@@ -89,21 +91,7 @@ export const mockAi: AiService = {
   },
 };
 
-const AI_URL = process.env.EXPO_PUBLIC_AI_URL?.replace(/\/$/, '');
-
-/** Calls the server (server/app/api) as the signed-in user; it verifies the Firebase ID token. */
-async function post<T>(path: string, body: unknown): Promise<T> {
-  const token = await auth.currentUser?.getIdToken();
-  const res = await fetch(`${AI_URL}/api${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(body),
-  });
-  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  // The server's error messages are written to be shown to the person.
-  if (!res.ok || !data) throw new Error(data?.error ?? `AI service ${path} answered ${res.status}.`);
-  return data;
-}
+const post = apiPost;
 
 export const httpAi: AiService = {
   estimateMeal: (photo) => post<MealEstimate>('/meal-estimate', { image: photo.base64, mimeType: photo.mimeType }),
@@ -111,5 +99,5 @@ export const httpAi: AiService = {
   explain: async (question, summary) => (await post<{ text: string }>('/explain', { question, summary })).text,
 };
 
-export const ai: AiService = AI_URL ? httpAi : mockAi;
-export const aiMode: 'remote' | 'mock' = AI_URL ? 'remote' : 'mock';
+export const ai: AiService = SERVER_URL ? httpAi : mockAi;
+export const aiMode: 'remote' | 'mock' = SERVER_URL ? 'remote' : 'mock';

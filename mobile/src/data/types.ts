@@ -9,7 +9,9 @@ import type { DayPlan } from '@/engine';
  *   users/{uid}/settings/habits      HabitsDoc      private
  *   users/{uid}/nights/{yyyy-mm-dd}  NightDoc       private
  *   users/{uid}/meals/{auto}         MealDoc        private
- *   users/{uid}/events/{auto}        ActivityDoc    private, append-only (scoring reads it)
+ *   users/{uid}/events/{auto}        ActivityDoc    private, append-only (XP and badges)
+ *   users/{uid}/settings/health      HealthSetupDoc private: the health-score survey and targets
+ *   users/{uid}/days/{yyyy-mm-dd}    DayDoc         private: one closed day of the health score
  *   posts/{auto}                     PostDoc        public to signed-in users
  *   posts/{id}/likes/{uid}           LikeDoc
  *
@@ -26,8 +28,12 @@ export interface UserProfile {
   displayName: string;
   /** One letter or emoji. */
   avatar: string;
-  /** Owned by the scoring system (services/scoring.ts). */
+  /** Engagement XP for badges (services/scoring.ts). */
   points: number;
+  /** Health score, 0–1000, from the server's scoring engine; absent until the survey is done. */
+  healthScore?: number;
+  /** The last day closed into healthScore, yyyy-mm-dd. */
+  scoreDate?: string;
   badges: string[];
   /** 'ece' when the account was filled with the demo persona. */
   persona: 'ece' | null;
@@ -60,6 +66,19 @@ export interface MealItem {
   fat: number;
 }
 
+/** Nutrition of a meal from the server's food table (grams, except kcal and portions). */
+export interface NutritionTotals {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  freeSugar: number;
+  fat: number;
+  satFat: number;
+  fiber: number;
+  salt: number;
+  fruitVegPortions: number;
+}
+
 export interface MealDoc {
   /** Compressed JPEG as a data URI (no Cloud Storage on the free plan), or null. */
   photo: string | null;
@@ -68,6 +87,70 @@ export interface MealDoc {
   /** Who produced the estimate: the offline mock, the AI service, or the person. */
   source: 'mock' | 'ai' | 'manual';
   model: string | null;
+  /** Present when the estimate came from the server; the day score counts it. */
+  totals?: NutritionTotals | null;
+  createdAt: Timestamp;
+}
+
+export type Sex = 'male' | 'female';
+export interface BodyInput {
+  heightCm: number;
+  weightKg: number;
+  age: number;
+  sex: Sex;
+}
+export interface TobaccoInput {
+  cigarettes: { kind: 'never' } | { kind: 'former'; yearsSinceQuit: number } | { kind: 'current'; perDay: number };
+  hookahPerWeek: number;
+  eCigarette: boolean;
+  passive: boolean;
+}
+export const SURVEY_ITEMS = ['activity', 'sleep', 'diet', 'alcohol', 'stress', 'sugaryDrinks'] as const;
+/** 0 (worst) to 4 (best) per item. */
+export type SurveyAnswers = Record<(typeof SURVEY_ITEMS)[number], number>;
+
+/** Daily targets the server derives from the body data. */
+export interface Targets {
+  kcal: number;
+  proteinMinG: number;
+  fiberG: number;
+  saltMaxG: number;
+  fruitVegPortions: number;
+  steps: number;
+  exerciseMinutes: number;
+  waterMl: number;
+  [key: string]: number | string;
+}
+
+export interface HealthSetupDoc {
+  body: BodyInput;
+  tobacco: TobaccoInput;
+  survey: SurveyAnswers;
+  targets: Targets;
+  tobaccoBaselinePerDay: number;
+  startScore: number;
+  updatedAt: Timestamp;
+}
+
+/** What the day score is computed from; a missing part counts as neutral. */
+export interface DayInput {
+  nutrition?: { mealsLogged: number; kcal: number; protein: number; fiber: number; sugar: number; salt: number; satFat: number; fruitVegPortions: number };
+  activity?: { steps?: number; exerciseMinutes?: number };
+  tobacco?: { cigarettes: number; hookahSessions: number };
+  sleep?: { hours: number; bedtimeDeviationH?: number };
+  waterMl?: number;
+  alcohol?: { drinksLast7Days: number };
+}
+
+export interface DayDoc {
+  date: string;
+  input: DayInput;
+  /** Drinks on this day alone, for the next days' 7-day total. */
+  alcoholDrinks: number;
+  dayScore: number;
+  items: Record<string, number | null>;
+  scoreBefore: number;
+  scoreAfter: number;
   createdAt: Timestamp;
 }
 

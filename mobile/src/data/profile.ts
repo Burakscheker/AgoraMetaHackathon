@@ -30,10 +30,10 @@ export const watchProfile =
   (onData, onError) =>
     onSnapshot(userDoc(uid), (s) => onData(s.exists() ? withId<UserProfile>(s) : null), onError);
 
-/** Top 20 by points, for the leaderboard. */
+/** Top 20 by health score, for the leaderboard. People without a score yet are not listed. */
 export const watchLeaderboard: Subscribe<WithId<UserProfile>[]> = (onData, onError) =>
   onSnapshot(
-    query(collection(db, 'users'), orderBy('points', 'desc'), limit(20)),
+    query(collection(db, 'users'), orderBy('healthScore', 'desc'), limit(20)),
     (s) => onData(s.docs.map((d) => withId<UserProfile>(d))),
     onError,
   );

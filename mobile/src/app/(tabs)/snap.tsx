@@ -51,6 +51,7 @@ export default function SnapScreen() {
         totalKcal: estimate.totalKcal,
         source: estimate.model === 'mock' ? 'mock' : 'ai',
         model: estimate.model,
+        totals: estimate.totals ?? null,
       });
       const fresh = await recordActivity(uid, { type: 'meal_logged', meta: { kcal: estimate.totalKcal } }, profile?.badges ?? []);
       flash(fresh.length ? 'Badge earned: ' + fresh.join(', ') : 'Saved to today');
