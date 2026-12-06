@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ChatModelSchema, normalizeChat } from "@/lib/chat/reply";
-import { LLM_LIMIT, parseBody, preflight, route } from "@/lib/http";
+import { LLM_LIMIT, methodNotAllowed, parseBody, preflight, route } from "@/lib/http";
 import { CHAT_SYSTEM_PROMPT } from "@/lib/llm/prompts";
 import { completeStructured } from "@/lib/llm/structured";
 import { redact } from "@/lib/privacy/redact";
@@ -32,3 +32,6 @@ export const POST = route(
 );
 
 export const OPTIONS = preflight;
+
+const other = methodNotAllowed("POST");
+export { other as GET, other as PUT, other as PATCH, other as DELETE };

@@ -6,6 +6,7 @@ import { ActivityIndicator, BackHandler, Keyboard, Pressable, StyleSheet, Text, 
 import type { Sex } from '@/data/types';
 import { signOutUser, useSignedIn } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
+import { parseDecimal as parseNumber } from '@/lib/format';
 import { SERVER_URL } from '@/services/api';
 import { recordActivity } from '@/services/scoring';
 import { FOLLOW_UPS, startScore } from '@/services/survey';
@@ -42,12 +43,6 @@ const SEXES = [
   { value: 'female', label: 'Female' },
   { value: 'male', label: 'Male' },
 ] as const;
-
-/** "70.5" or "70,5" → 70.5; anything that is not a plain number → NaN. */
-function parseNumber(text: string): number {
-  const t = text.trim();
-  return /^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN;
-}
 
 function isValid(f: Field, text: string): boolean {
   const v = parseNumber(text);
@@ -288,7 +283,8 @@ function Choice({ label, selected, disabled, onPress }: { label: string; selecte
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="radio"
-      accessibilityState={{ checked: selected, disabled: Boolean(disabled) }}
+      aria-checked={selected}
+      aria-disabled={Boolean(disabled)}
       accessibilityLabel={label}
       style={({ pressed }) => [styles.choice, selected && styles.choiceOn, pressed && !selected && { opacity: 0.6 }]}>
       <Text style={[typo.bodyMedium, selected && { color: C.white, fontFamily: F.semibold }]} numberOfLines={1}>

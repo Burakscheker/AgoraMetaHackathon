@@ -144,7 +144,8 @@ export default function CameraScreen() {
           disabled={!granted || !ready || busy}
           accessibilityRole="button"
           accessibilityLabel="Take photo"
-          accessibilityState={{ disabled: !granted || !ready || busy, busy }}
+          aria-disabled={!granted || !ready || busy}
+          aria-busy={busy}
           style={({ pressed }) => [styles.shutter, (!granted || !ready) && !busy && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}>
           <View style={styles.shutterInner}>{busy ? <ActivityIndicator color={C.ink} /> : null}</View>
         </Pressable>

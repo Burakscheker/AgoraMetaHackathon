@@ -24,7 +24,7 @@ import { useSignedIn } from '@/lib/auth';
 import { daysAgo, fromIso, MONTHS_LONG } from '@/lib/dates';
 import { friendlyError } from '@/lib/errors';
 import { n0, n1 } from '@/lib/format';
-import { BackLink, Button, EmptyState, H2, Notice, Row, Screen, SegmentBar, Tag, useFlash } from '@/ui/components';
+import { BackLink, Button, EmptyState, H2, Notice, pressedState, Row, Screen, SegmentBar, Tag, useFlash } from '@/ui/components';
 import { C, F, num, RADIUS, S, typo } from '@/ui/theme';
 
 type Period = 7 | 30 | 90;
@@ -67,7 +67,7 @@ function PeriodChips({ value, onChange }: { value: Period; onChange: (p: Period)
             hitSlop={{ top: 4, bottom: 4 }}
             accessibilityRole="button"
             accessibilityLabel={`Last ${p.label}`}
-            accessibilityState={{ selected: on }}
+            {...pressedState(on)}
             style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && !on && { opacity: 0.6 }]}>
             <Text style={[typo.smallMedium, { color: on ? C.white : C.ink }, on && { fontFamily: F.semibold }]}>{p.label}</Text>
           </Pressable>

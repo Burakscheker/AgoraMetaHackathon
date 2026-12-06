@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LLM_LIMIT, parseBody, preflight, route } from "@/lib/http";
+import { LLM_LIMIT, methodNotAllowed, parseBody, preflight, route } from "@/lib/http";
 import { LOG_SYSTEM_PROMPT } from "@/lib/llm/prompts";
 import { completeStructured } from "@/lib/llm/structured";
 import { LogModelSchema, normalizeLog } from "@/lib/log/normalize";
@@ -34,3 +34,6 @@ export const POST = route(
 );
 
 export const OPTIONS = preflight;
+
+const other = methodNotAllowed("POST");
+export { other as GET, other as PUT, other as PATCH, other as DELETE };

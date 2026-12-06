@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError, parseBody, preflight, route } from "@/lib/http";
+import { ApiError, methodNotAllowed, parseBody, preflight, route } from "@/lib/http";
 import { BodySchema, DayInputSchema } from "@/lib/score-api";
 import { defaultTargets, loadScoringConfig } from "@/lib/scoring";
 import { HORIZONS, LEVERS, project } from "@/lib/scoring/project";
@@ -33,3 +33,6 @@ export const POST = route(
 );
 
 export const OPTIONS = preflight;
+
+const other = methodNotAllowed("POST");
+export { other as GET, other as PUT, other as PATCH, other as DELETE };
