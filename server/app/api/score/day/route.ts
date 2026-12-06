@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { methodNotAllowed, parseBody, preflight, route } from "@/lib/http";
 import { BodySchema, DayInputSchema } from "@/lib/score-api";
+import { decideAlerts } from "@/lib/alerts/decide";
+import { writeAlerts } from "@/lib/alerts/write";
 import { dayScore, defaultTargets, loadScoringConfig, nextScore } from "@/lib/scoring";
 
 const Body = z.object({
@@ -21,11 +23,17 @@ export const POST = route(
     const cfg = loadScoringConfig();
     const targets = defaultTargets(body, cfg);
     const result = dayScore(day, { currentScore, targets, tobaccoBaselinePerDay }, cfg);
+    // The engine decides (code); the alert agent only words what it decided.
+    const facts: Record<string, Record<string, number>> =
+      day.waterMl === undefined ? {} : { water: { ml: Math.round(day.waterMl), targetMl: Math.round(targets.waterMl) } };
+    const alerts = await writeAlerts(decideAlerts(result.items, facts));
     return Response.json({
       dayScore: result.total,
       items: result.items,
       score: nextScore(currentScore, result.total, cfg),
       max: cfg.initial.max,
+      /** At most two notifications, worst first; never stored by the server. */
+      alerts: alerts.map(({ topic, text }) => ({ topic, text })),
     });
   },
   { limit: { bucket: "score", perMinute: 30 } },

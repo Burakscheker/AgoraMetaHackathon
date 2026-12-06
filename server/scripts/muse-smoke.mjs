@@ -72,6 +72,7 @@ const cases = [
   ["calorieResearch", "/api/food-lookup", { foods: [{ name: "Ülker Çikolatalı Gofret", amount: 1, unit: "piece" }] }],
   ["calorieResearch", "/api/food-lookup", { foods: [{ name: "mercimek köftesi", amount: 4, unit: "piece" }] }],
   ["reader+verifier", "/api/lab-read", { pdf: labPdf() }],
+  ["alert", "/api/score/day", { currentScore: 600, body: { heightCm: 175, weightKg: 75, age: 30, sex: "male" }, tobaccoBaselinePerDay: 5, day: { waterMl: 400, sleep: { hours: 4.5 } } }],
 ];
 if (IMAGE && existsSync(IMAGE)) {
   const image = readFileSync(IMAGE).toString("base64");
@@ -84,7 +85,7 @@ for (const [name, path, body] of cases) {
   try {
     const r = await post(path, body);
     const j = r.json;
-    const summary = JSON.stringify(j.items ?? j.values ?? j.foods ?? j.kind ?? j.error ?? j).slice(0, 140).replace(/\|/g, "/");
+    const summary = JSON.stringify(j.items ?? j.values ?? j.alerts ?? j.foods ?? j.kind ?? j.error ?? j).slice(0, 140).replace(/\|/g, "/");
     console.log(`| ${name} | ${path} | ${r.status} | ${r.ms} | ${summary} |`);
   } catch (err) {
     console.log(`| ${name} | ${path} | ERR | - | ${err.message} |`);
