@@ -7,7 +7,8 @@ import { DayItems } from '@/components/DayItems';
 import { n0 } from '@/lib/format';
 import { describeEntry } from '@/services/insights';
 import { foodName } from '@/services/portions';
-import { Button, Chip } from '@/ui/components';
+import { cardNotes, needsLook } from '@/services/review';
+import { Button, Chip, Tag } from '@/ui/components';
 import { Glyph } from '@/ui/icons';
 import { C, F, RADIUS, typo } from '@/ui/theme';
 
@@ -41,11 +42,13 @@ export function TypingBubble() {
 function ConfirmBubble({ message, onAdd, onFix }: { message: ConfirmMessage; onAdd: () => void; onFix: () => void }) {
   const { meal, state } = message;
   const items = meal?.items ?? [];
-  const rows = [
+  const rows: { label: string; value: string; check?: boolean }[] = [
     ...describeEntry(message.entry),
-    ...items.map((i) => ({ label: foodName(i), value: `${n0(i.kcal)} kcal` })),
+    ...items.map((i) => ({ label: foodName(i), value: `${n0(i.kcal)} kcal`, check: needsLook(i) })),
     ...(meal && items.length > 0 ? [{ label: 'Total', value: `${n0(meal.totalKcal)} kcal` }] : []),
   ];
+  // What the server's checks want looked at before Add: a question, or why a line is marked.
+  const notes = state === 'open' || state === 'adding' ? cardNotes(items, message.checks) : [];
   // After a partial save (the log added, the meal not) only Add is offered again.
   const started = Boolean(message.total || message.mealSaved);
   return (
@@ -54,13 +57,25 @@ function ConfirmBubble({ message, onAdd, onFix }: { message: ConfirmMessage; onA
       <View style={styles.card}>
         {rows.map((r, i) => (
           <View key={`${i}-${r.label}`} style={[styles.cardRow, i < rows.length - 1 && styles.cardLine]}>
-            <Text style={[typo.body, { flexShrink: 1 }]} numberOfLines={1}>
-              {r.label}
-            </Text>
+            <View style={styles.cardLabel}>
+              <Text style={[typo.body, { flexShrink: 1 }]} numberOfLines={1}>
+                {r.label}
+              </Text>
+              {r.check ? <Tag label="Check" tone="pale" /> : null}
+            </View>
             <Text style={[typo.bodySemibold, styles.num]}>{r.value}</Text>
           </View>
         ))}
       </View>
+      {notes.length > 0 ? (
+        <View style={{ gap: 4 }} accessibilityLabel="To check before adding">
+          {notes.map((note, i) => (
+            <Text key={`${i}-${note}`} style={typo.smallMedium}>
+              {note}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {meal?.note ? <Text style={typo.small}>{meal.note}</Text> : null}
       {state === 'added' || state === 'dismissed' ? (
         <Text style={typo.smallMedium}>{message.outcome}</Text>
@@ -229,6 +244,7 @@ const styles = StyleSheet.create({
   cardPad: { paddingVertical: 12 },
   cardRow: { height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   cardLine: { borderBottomWidth: 1, borderBottomColor: C.line },
+  cardLabel: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   num: { fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -8,7 +8,9 @@ import type { Subscribe } from '@/data/useLive';
 import type { BodyInput, DayDoc, WithId, DayInput, HealthSetupDoc, LogEntry, MealDoc, NightDoc, SurveyAnswers, Targets, TobaccoInput } from '@/data/types';
 import { db } from '@/lib/firebase';
 
+import type { ToolStep } from './ai';
 import { apiPost } from './api';
+import type { LogCheck } from './review';
 
 /**
  * The health score (0–1000). The server's scoring engine (server/lib/scoring) does every
@@ -38,7 +40,8 @@ export async function startHealthScore(uid: string, input: { body: BodyInput; to
 export type { LogEntry } from '@/data/types';
 
 export function parseDayNote(text: string, tracksTobacco: boolean) {
-  return apiPost<{ entry: LogEntry; questions: string[] }>('/log-parse', { text, tracksTobacco });
+  // `checks` and `tools` come from servers that review a note like a meal (server/lib/log/review.ts).
+  return apiPost<{ entry: LogEntry; questions: string[]; checks?: LogCheck[]; tools?: ToolStep[] }>('/log-parse', { text, tracksTobacco });
 }
 
 export const todayId = () => isoDate(new Date());
