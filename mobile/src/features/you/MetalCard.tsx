@@ -21,6 +21,63 @@ const SURFACE = [
   ['#3D3F43', 0.74],
   ['#1E1F21', 1],
 ] as const;
+type Stops = readonly (readonly [string, number])[];
+
+/**
+ * Colours of the card for the swipeable row on the You tab, in order. Each keeps the graphite
+ * card's light and dark bands (same offsets) so the brushing, sheen and metal text read the same.
+ */
+export const CARD_THEMES: readonly { id: string; label: string; surface: Stops }[] = [
+  {
+    id: 'purple',
+    label: 'Purple',
+    surface: [
+      ['#22182F', 0],
+      ['#3D2B57', 0.22],
+      ['#291E3A', 0.4],
+      ['#36274A', 0.58],
+      ['#4F3A6E', 0.74],
+      ['#21172D', 1],
+    ],
+  },
+  {
+    id: 'blue',
+    label: 'Blue',
+    surface: [
+      ['#141E2C', 0],
+      ['#253A5B', 0.22],
+      ['#17253A', 0.4],
+      ['#1F3150', 0.58],
+      ['#304A72', 0.74],
+      ['#131D2B', 1],
+    ],
+  },
+  {
+    id: 'yellow',
+    label: 'Yellow',
+    surface: [
+      ['#3A2E0A', 0],
+      ['#6E5A16', 0.22],
+      ['#45380E', 0.4],
+      ['#5E4C13', 0.58],
+      ['#8A7422', 0.74],
+      ['#382C0A', 1],
+    ],
+  },
+  {
+    id: 'green',
+    label: 'Green',
+    surface: [
+      ['#122419', 0],
+      ['#22442F', 0.22],
+      ['#172C20', 0.4],
+      ['#1E3A29', 0.58],
+      ['#2E573E', 0.74],
+      ['#112318', 1],
+    ],
+  },
+];
+
 const METAL = [
   ['#F2F3F4', 0],
   ['#D2D4D7', 0.35],
@@ -75,10 +132,10 @@ function roundRect(x: number, y: number, w: number, h: number, r: number): strin
   );
 }
 
-const stops = (list: readonly (readonly [string, number])[]) => list.map(([color, offset]) => <Stop key={offset} offset={offset} stopColor={color} />);
+const stops = (list: Stops) => list.map(([color, offset]) => <Stop key={offset} offset={offset} stopColor={color} />);
 
 /** Background, brushing, edge highlights and sheen, drawn at the card's real size. */
-export function Surface({ w, h, radius = RADIUS }: { w: number; h: number; radius?: number }) {
+export function Surface({ w, h, radius = RADIUS, surface = SURFACE }: { w: number; h: number; radius?: number; surface?: Stops }) {
   const id = useSvgId();
   const shape = roundRect(0, 0, w, h, radius);
   // The sheen layer is the card grown by 40% on every side and moved left by 14% of its own width.
@@ -89,7 +146,7 @@ export function Surface({ w, h, radius = RADIUS }: { w: number; h: number; radiu
     <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
       <Defs>
         <LinearGradient id={`${id}bg`} gradientUnits="userSpaceOnUse" {...cssAngle(115, 0, 0, w, h)}>
-          {stops(SURFACE)}
+          {stops(surface)}
         </LinearGradient>
         <LinearGradient id={`${id}sheen`} gradientUnits="userSpaceOnUse" {...cssAngle(105, sheen.x, sheen.y, sheen.w, sheen.h)}>
           <Stop offset={0.38} stopColor={C.white} stopOpacity={0} />
@@ -201,7 +258,20 @@ function describe(score: number | null, band: string | null, change: number | nu
  * The health score as a metal card. `score` is the rounded health score (null while the profile
  * loads), `delta` the change at the last close when it was today or yesterday.
  */
-export function MetalCard({ score, delta, name, onPress }: { score: number | null; delta: number | null; name: string; onPress: () => void }) {
+export function MetalCard({
+  score,
+  delta,
+  name,
+  onPress,
+  surface = SURFACE,
+}: {
+  score: number | null;
+  delta: number | null;
+  name: string;
+  onPress: () => void;
+  /** The card's colour (CARD_THEMES); graphite by default. */
+  surface?: Stops;
+}) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const band = score === null ? null : scoreBand(score);
   const change = delta === null ? null : Math.round(delta);
@@ -210,7 +280,7 @@ export function MetalCard({ score, delta, name, onPress }: { score: number | nul
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={describe(score, band, change)}
-      style={({ pressed }) => [styles.shadow, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [styles.shadow, { backgroundColor: surface[0][0] }, pressed && { opacity: 0.85 }]}>
       <View
         style={styles.card}
         onLayout={(e) => {
@@ -218,7 +288,7 @@ export function MetalCard({ score, delta, name, onPress }: { score: number | nul
           const { width, height } = e.nativeEvent.layout;
           if (width > 1 && height > 1) setSize({ w: width, h: height });
         }}>
-        {size ? <Surface w={size.w} h={size.h} /> : null}
+        {size ? <Surface w={size.w} h={size.h} surface={surface} /> : null}
         <View style={styles.inner}>
           <View style={styles.top}>
             <MetalText text="Agora" size={18} lineHeight={22} weight="semibold" letterSpacing={-0.54} />

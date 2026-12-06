@@ -7,7 +7,7 @@ import type { DayDoc, LogEntry } from '@/data/types';
 import { useLive } from '@/data/useLive';
 import { freshDelta, useFriendsRanking } from '@/data/useRanking';
 import { useToday } from '@/lib/useToday';
-import { MetalCard } from '@/features/you/MetalCard';
+import { MetalCardCarousel } from '@/features/you/MetalCardCarousel';
 import { METRIC_IDS, SLEEP_TARGET_H, useMetricSeries } from '@/features/you/metrics';
 import { ProjectionSection } from '@/features/you/ProjectionSection';
 import { SparkCard } from '@/features/you/SparkCard';
@@ -164,7 +164,7 @@ export default function YouScreen() {
         </View>
       </View>
 
-      <MetalCard score={score} delta={profile ? freshDelta(profile) : null} name={shortName(author.displayName)} onPress={() => router.push('/you/badges')} />
+      <MetalCardCarousel score={score} delta={profile ? freshDelta(profile) : null} name={shortName(author.displayName)} onPress={() => router.push('/you/badges')} />
 
       <Row gap={S.sm} style={{ alignItems: 'stretch' }}>
         <Tile
