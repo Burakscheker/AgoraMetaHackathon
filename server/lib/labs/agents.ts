@@ -2,7 +2,7 @@ import "server-only";
 import { extractText, getDocumentProxy } from "unpdf";
 import { ApiError } from "../http.ts";
 import { completeStructured } from "../llm/structured.ts";
-import { LAB_IDS, MARKERS, ReaderSchema, SummaryCheckSchema, SummarySchema, summaryNumbersOk, ValidatorSchema, type CheckedValue, type ReaderOutput } from "./markers.ts";
+import { focusText, LAB_IDS, MARKERS, ReaderSchema, SummaryCheckSchema, SummarySchema, summaryNumbersOk, ValidatorSchema, type CheckedValue, type ReaderOutput } from "./markers.ts";
 
 /**
  * Blood-test PDF → values, with two agents that use their own keys:
@@ -12,9 +12,9 @@ import { LAB_IDS, MARKERS, ReaderSchema, SummaryCheckSchema, SummarySchema, summ
  * Without their own keys the agents fall back to the server's shared key.
  */
 
-/** Characters of report text sent to a model; lab reports are a page or two. */
+/** Characters of report text sent to a model; longer reports are cut to the lines around the five tests (focusText). */
 const MAX_TEXT = 14_000;
-const MAX_PAGES = 6;
+const MAX_PAGES = 10;
 
 export async function pdfText(bytes: Uint8Array): Promise<string> {
   let text: string;
@@ -29,7 +29,7 @@ export async function pdfText(bytes: Uint8Array): Promise<string> {
   }
   text = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   if (text.length < 40) throw new ApiError(422, "NO_TEXT", "This PDF has no text in it (it may be a scan). Upload the PDF the lab sent, not a photo of it.");
-  return text.slice(0, MAX_TEXT);
+  return focusText(text, MAX_TEXT);
 }
 
 const names = LAB_IDS.map((id) => `- ${id}: ${MARKERS[id].label} (${MARKERS[id].aliases.slice(0, 3).join(", ")})`).join("\n");

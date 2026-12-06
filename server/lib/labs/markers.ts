@@ -290,3 +290,30 @@ export function isOptimal(id: LabId, v: number): boolean {
       return v < 100;
   }
 }
+
+/**
+ * Report text cut to `max` characters for the agents. A long report (many pages of other tests)
+ * keeps its start, where the date and fasting note are, and the lines around every line that
+ * names one of the five tests, so the values are never cut off.
+ */
+export function focusText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const lines = text.split(/\r?\n/);
+  const keep = new Set<number>();
+  let head = 0;
+  for (let i = 0; i < lines.length && head < 1500; i++) {
+    keep.add(i);
+    head += lines[i].length + 1;
+  }
+  lines.forEach((line, i) => {
+    const s = squash(line);
+    if (LAB_IDS.some((id) => MARKERS[id].aliases.some((a) => a.length > 2 && s.includes(a)))) {
+      for (let j = Math.max(0, i - 1); j <= Math.min(lines.length - 1, i + 3); j++) keep.add(j);
+    }
+  });
+  return [...keep]
+    .sort((a, b) => a - b)
+    .map((i) => lines[i])
+    .join("\n")
+    .slice(0, max);
+}

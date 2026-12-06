@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkAgainstText, checkDate, checkPrevious, combine, isOptimal, parsePrinted, statusOf, summaryNumbersOk, toAppUnit, type ReaderOutput } from "../lib/labs/markers.ts";
+import { checkAgainstText, checkDate, checkPrevious, combine, focusText, isOptimal, parsePrinted, statusOf, summaryNumbersOk, toAppUnit, type ReaderOutput } from "../lib/labs/markers.ts";
 
 const REPORT = `ÖRNEK LABORATUVARI
 Numune tarihi: 28.11.2026
@@ -118,4 +118,14 @@ test("a value copied with its unit is still read", () => {
   assert.equal(checkPrevious(REPORT, { ...v("ldl", "142 mg/dL", "mg/dL"), previous: "151 mg/dL" }), 151);
   // Still one number: a range or two numbers are not.
   assert.equal(checkAgainstText(REPORT, v("glucose_fasting", "70 - 100 mg/dL", "")).ok, false);
+});
+
+test("focusText keeps the five tests in a long report", () => {
+  const filler = Array.from({ length: 600 }, (_, i) => `Kreatinin ${i} mg/dL 0,6 - 1,2`).join("\n");
+  const long = `${REPORT}\n${filler}\nTrigliserit 177 mg/dL < 150\n${filler}`;
+  const cut = focusText(long, 14_000);
+  assert.ok(cut.length <= 14_000);
+  assert.ok(cut.includes("Numune tarihi: 28.11.2026"));
+  assert.ok(cut.includes("Trigliserit 177 mg/dL"));
+  assert.equal(focusText(REPORT, 14_000), REPORT);
 });
