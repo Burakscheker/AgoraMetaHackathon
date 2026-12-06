@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
 
 import { DayItems } from '@/components/DayItems';
@@ -7,9 +8,10 @@ import { n0 } from '@/lib/format';
 import { describeEntry } from '@/services/insights';
 import { foodName } from '@/services/portions';
 import { Button, Chip } from '@/ui/components';
+import { Glyph } from '@/ui/icons';
 import { C, F, RADIUS, typo } from '@/ui/theme';
 
-import type { ConfirmMessage, FollowUpMessage, Message } from './store';
+import type { ConfirmMessage, FollowUpMessage, Message, ToolStep } from './store';
 
 export function UserBubble({ text }: { text: string }) {
   return (
@@ -99,8 +101,59 @@ function FollowUpBubble({ message, onChoose }: { message: FollowUpMessage; onCho
   );
 }
 
-/** One message of the conversation. */
-export function MessageBubble({
+/**
+ * The tools behind a reply, above it: "Used 3 tools" folded, each tool and what it found when opened.
+ */
+export function ToolSteps({ steps }: { steps: ToolStep[] }) {
+  const [open, setOpen] = useState(false);
+  const summary = steps.length === 1 ? `Used ${steps[0].name}` : `Used ${steps.length} tools`;
+  return (
+    <View style={styles.tools}>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${summary}. ${open ? 'Hide' : 'Show'} the steps`}
+        hitSlop={6}
+        style={({ pressed }) => [styles.toolsHead, pressed && { opacity: 0.6 }]}>
+        <Glyph name="sparkle" size={14} color={C.mute} />
+        <Text style={[typo.small, { color: C.mute }]}>{summary}</Text>
+        <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}>
+          <Glyph name="chevronRight" size={14} color={C.mute} />
+        </View>
+      </Pressable>
+      {open ? (
+        <View style={styles.toolList}>
+          {steps.map((step, i) => (
+            <View key={`${i}-${step.name}`} style={styles.toolRow}>
+              <View style={styles.toolDot}>
+                <Glyph name="check" size={10} strokeWidth={3} color={C.mute} />
+              </View>
+              <Text style={[typo.small, { flex: 1 }]}>
+                <Text style={styles.toolName}>{step.name}</Text>
+                {step.detail ? <Text style={{ color: C.mute }}>{`  ${step.detail}`}</Text> : null}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** One message of the conversation, with the tools behind it when it is a reply. */
+export function MessageBubble(props: Parameters<typeof Bubble>[0]) {
+  const tools = props.message.kind === 'user' ? undefined : props.message.tools;
+  if (!tools?.length) return <Bubble {...props} />;
+  return (
+    <View style={{ gap: 6 }}>
+      <ToolSteps steps={tools} />
+      <Bubble {...props} />
+    </View>
+  );
+}
+
+function Bubble({
   message,
   onAdd,
   onFix,
@@ -161,6 +214,12 @@ export function MessageBubble({
 }
 
 const styles = StyleSheet.create({
+  tools: { alignSelf: 'flex-start', maxWidth: '85%', gap: 6 },
+  toolsHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
+  toolList: { gap: 6, paddingLeft: 7, marginLeft: 6, borderLeftWidth: 1, borderLeftColor: C.line },
+  toolRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  toolDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', marginTop: 1, backgroundColor: C.card },
+  toolName: { fontFamily: F.semibold, color: C.ink },
   bubble: { maxWidth: '85%', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, gap: 12 },
   user: { alignSelf: 'flex-end', backgroundColor: C.ink, borderBottomRightRadius: 4 },
   bot: { alignSelf: 'flex-start', backgroundColor: C.track, borderBottomLeftRadius: 4 },

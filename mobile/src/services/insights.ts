@@ -126,10 +126,10 @@ export function afterAdd(added: LogEntry, total: LogEntry, setup: HealthSetupDoc
     const left = t ? t.waterMl - total.waterMl : null;
     parts.push(
       left === null
-        ? `Water today: ${water(total.waterMl)}.`
+        ? `You’ve had ${water(total.waterMl)} of water today.`
         : left > 0
-          ? `Water today: ${water(total.waterMl)}, ${water(left)} to go.`
-          : `Water today: ${water(total.waterMl)}, you hit your target.`,
+          ? `You’ve reached ${water(total.waterMl)} of water today, ${water(left)} to your goal.`
+          : `You’ve reached ${water(total.waterMl)} of water today: goal met.`,
     );
   }
   if (added.steps !== undefined && total.steps !== undefined)

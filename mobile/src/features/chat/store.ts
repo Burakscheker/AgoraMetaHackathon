@@ -10,6 +10,14 @@ import type { FollowUpKey } from '@/services/survey';
  * keeps it, a new day or another account starts fresh. Nothing here is saved anywhere.
  */
 
+/** One tool the assistant used for a reply, shown above it ("Used 2 tools"). */
+export interface ToolStep {
+  /** The tool's name, e.g. parse_daily_log. */
+  name: string;
+  /** What it found or did, in a few words. */
+  detail: string;
+}
+
 /** "Add these to today?" with the rows a note would add. */
 export interface ConfirmMessage {
   id: string;
@@ -40,7 +48,7 @@ export interface FollowUpMessage {
   chosen?: number;
 }
 
-export type Message =
+export type Message = (
   | { id: string; kind: 'user'; text: string }
   | { id: string; kind: 'text'; text: string }
   /** The start questions come first: text and a button to the start screens. */
@@ -50,7 +58,11 @@ export type Message =
   /** Sleep, water and the like are entered by hand: text and a button to the daily log (or, for exercise, to Workout). */
   | { id: string; kind: 'manual'; text: string; target: 'log' | 'workout' }
   | ConfirmMessage
-  | FollowUpMessage;
+  | FollowUpMessage
+) & {
+  /** The tools behind an assistant message, in the order they ran. */
+  tools?: ToolStep[];
+};
 
 type Draft<M> = M extends unknown ? Omit<M, 'id'> : never;
 export type NewMessage = Draft<Message>;
@@ -109,7 +121,7 @@ export function post(uid: string, message: NewMessage): string {
   return id;
 }
 
-export const say = (uid: string, text: string) => post(uid, { kind: 'text', text });
+export const say = (uid: string, text: string, tools?: ToolStep[]) => post(uid, { kind: 'text', text, tools });
 
 export function busy(uid: string, delta: 1 | -1): void {
   update(uid, (s) => ({ pending: Math.max(0, s.pending + delta) }));

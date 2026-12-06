@@ -8,14 +8,36 @@ import { friendlyError } from '@/lib/errors';
 import { firstName, n0, n1, signed } from '@/lib/format';
 import { estimateMealText } from '@/services/ai';
 import { SERVER_URL } from '@/services/api';
-import { closeDay, getDay, getHealthSetup } from '@/services/health';
-import { afterAdd, bestNextStep, explainChange, weekSummary } from '@/services/insights';
+import { closeDay, getDay, getHealthSetup, parseDayNote } from '@/services/health';
+import { afterAdd, bestNextStep, describeEntry, explainChange, weekSummary } from '@/services/insights';
 import { totalsOf } from '@/services/portions';
 import { recordActivity } from '@/services/scoring';
 import { answerFollowUp, pendingFollowUps } from '@/services/survey';
 
 import { classifyMessage, GREETING_REPLY } from './classify';
 import { busy, current, ensure, findMessage, patchConfirm, patchFollowUp, post, say, update } from './store';
+import type { ToolStep } from './store';
+
+/** The tools one reply used; the next message posted takes them and shows them above itself. */
+class Trace {
+  private steps: ToolStep[] = [];
+  use(name: string, detail: string): void {
+    this.steps.push({ name, detail });
+  }
+  take(): ToolStep[] | undefined {
+    const steps = this.steps;
+    this.steps = [];
+    return steps.length > 0 ? steps : undefined;
+  }
+}
+
+const entryText = (e: LogEntry) =>
+  describeEntry(e)
+    .map((r) => `${r.label.toLowerCase()} ${r.value}`)
+    .join(', ');
+
+/** Whether the start questions say the person smokes or uses hookah, so the parser asks about it. */
+const tracksTobacco = (setup: HealthSetupDoc | null) => setup?.tobacco.cigarettes.kind === 'current' || (setup?.tobacco.hookahPerWeek ?? 0) > 0;
 
 /**
  * What the assistant answers. The server only sorts a message (chat-reply) and reads meals
@@ -164,11 +186,12 @@ export async function send(uid: string, raw: string): Promise<void> {
   post(uid, { kind: 'user', text });
   busy(uid, 1);
   let awaitsDecision = false;
+  const trace = new Trace();
   try {
     const ctx = await ready(uid);
-    awaitsDecision = await reply(uid, ctx, text);
+    awaitsDecision = await reply(uid, ctx, text, trace);
   } catch (e) {
-    say(uid, friendlyError(e));
+    say(uid, friendlyError(e), trace.take());
   } finally {
     busy(uid, -1);
   }
@@ -177,78 +200,113 @@ export async function send(uid: string, raw: string): Promise<void> {
 }
 
 /** Answers one message; true when it left a confirmation card waiting for Add or Edit. */
-async function reply(uid: string, ctx: Live, text: string): Promise<boolean> {
+async function reply(uid: string, ctx: Live, text: string, trace: Trace): Promise<boolean> {
   const { setup } = current();
   if (setup === null) {
     postSetupFirst(uid);
     return false;
   }
+  const days = `${ctx.days.length} closed ${ctx.days.length === 1 ? 'day' : 'days'}`;
   switch (intentOf(text)) {
     case 'why':
-      say(uid, explainChange(ctx.days));
+      trace.use('read_score_history', days);
+      trace.use('explain_score_change', 'compared the last two days');
+      say(uid, explainChange(ctx.days), trace.take());
       return false;
     case 'summary':
-      say(uid, weekSummary(ctx.days));
+      trace.use('read_score_history', days);
+      trace.use('summarize_week', 'last 7 days');
+      say(uid, weekSummary(ctx.days), trace.take());
       return false;
     case 'next':
-      say(uid, bestNextStep(ctx.days, setup ?? null, ctx.todayLog));
+      trace.use('read_today_log', entryText(ctx.todayLog) || 'nothing logged yet');
+      trace.use('suggest_next_step', 'against your daily targets');
+      say(uid, bestNextStep(ctx.days, setup ?? null, ctx.todayLog), trace.take());
       return false;
     case 'close':
-      await closeToday(uid, ctx);
+      trace.use('read_today_log', entryText(ctx.todayLog) || 'nothing logged yet');
+      await closeToday(uid, ctx, trace);
       return false;
     default:
-      return readMessage(uid, ctx, setup ?? null, text);
+      return readMessage(uid, ctx, setup ?? null, text, trace);
+  }
+}
+
+/** Sleep, water, steps, tobacco or alcohol in a note, read by the server; null when it found none or is not reachable. */
+async function readLog(text: string, setup: HealthSetupDoc | null, trace: Trace): Promise<{ entry: LogEntry; questions: string[] } | null> {
+  if (!SERVER_URL) return null;
+  try {
+    const res = await parseDayNote(text, tracksTobacco(setup));
+    trace.use('parse_daily_log', entryText(res.entry) || 'nothing to log');
+    return isEmptyEntry(res.entry) ? null : res;
+  } catch {
+    trace.use('parse_daily_log', 'failed');
+    return null;
   }
 }
 
 /** Anything else: the server says what it is; only a meal goes on to a confirmation card. */
-async function readMessage(uid: string, ctx: Live, setup: HealthSetupDoc | null, text: string): Promise<boolean> {
+async function readMessage(uid: string, ctx: Live, setup: HealthSetupDoc | null, text: string, trace: Trace): Promise<boolean> {
   const message = await classifyMessage(text);
+  trace.use('classify_message', message.intent === 'manual' ? 'daily log entry' : message.intent.replace('_', ' '));
   switch (message.intent) {
     case 'chat':
-      say(uid, message.reply ?? GREETING_REPLY);
+      say(uid, message.reply ?? GREETING_REPLY, trace.take());
       return false;
     case 'off_topic':
-      say(uid, OFF_TOPIC);
+      say(uid, OFF_TOPIC, trace.take());
       return false;
     case 'medical':
-      say(uid, MEDICAL);
+      say(uid, MEDICAL, trace.take());
       return false;
     case 'unclear':
-      say(uid, NOT_UNDERSTOOD);
+      say(uid, NOT_UNDERSTOOD, trace.take());
       return false;
     case 'score': {
       const score = ctx.profile.healthScore;
-      say(uid, [score === undefined ? null : `Your score is ${n0(score)} / 1000 right now.`, bestNextStep(ctx.days, setup, ctx.todayLog)].filter(Boolean).join(' '));
+      trace.use('read_health_score', score === undefined ? 'no score yet' : `${n0(score)} / 1000`);
+      say(uid, [score === undefined ? null : `Your score is ${n0(score)} / 1000 right now.`, bestNextStep(ctx.days, setup, ctx.todayLog)].filter(Boolean).join(' '), trace.take());
       return false;
     }
-    case 'manual':
-      post(uid, { kind: 'manual', text: MANUAL_HINT, target: 'log' });
-      return false;
+    case 'manual': {
+      // Water, cigarettes and the like go on a card like a meal; without the server they are entered by hand.
+      const log = await readLog(text, setup, trace);
+      if (!log) {
+        post(uid, { kind: 'manual', text: MANUAL_HINT, target: 'log', tools: trace.take() });
+        return false;
+      }
+      post(uid, { kind: 'confirm', note: text, entry: log.entry, meal: null, questions: log.questions, state: 'open', tools: trace.take() });
+      return true;
+    }
     case 'exercise':
-      post(uid, { kind: 'manual', text: EXERCISE_HINT, target: 'workout' });
+      post(uid, { kind: 'manual', text: EXERCISE_HINT, target: 'workout', tools: trace.take() });
       return false;
     case 'food':
-      return readMeal(uid, text, message.mentionsManual);
+      return readMeal(uid, text, setup, message.mentionsManual, trace);
   }
 }
 
 /** A meal note: the server reads the foods; they are saved only after Add. */
-async function readMeal(uid: string, text: string, mentionsManual: boolean): Promise<boolean> {
+async function readMeal(uid: string, text: string, setup: HealthSetupDoc | null, mentionsManual: boolean, trace: Trace): Promise<boolean> {
   let meal;
   try {
     meal = await estimateMealText(text);
   } catch (e) {
-    say(uid, friendlyError(e));
+    trace.use('estimate_meal', 'failed');
+    say(uid, friendlyError(e), trace.take());
     return false;
   }
-  if (meal.items.length === 0) {
+  trace.use('estimate_meal', meal.items.length === 0 ? 'no food found' : `${meal.items.length} ${meal.items.length === 1 ? 'item' : 'items'}, ${n0(meal.totalKcal)} kcal`);
+  // Water, cigarettes and the like in the same note go on the same card.
+  const log = mentionsManual ? await readLog(text, setup, trace) : null;
+  if (meal.items.length === 0 && !log) {
     // "Not found in the list: …" says more than a plain "not understood" (older servers wrote it in Turkish).
-    say(uid, meal.note && /not found in the list:|bulunamadı:/i.test(meal.note) ? meal.note : NO_FOOD);
+    say(uid, meal.note && /not found in the list:|bulunamadı:/i.test(meal.note) ? meal.note : NO_FOOD, trace.take());
     return false;
   }
-  post(uid, { kind: 'confirm', note: text, entry: {}, meal, state: 'open' });
-  if (mentionsManual) post(uid, { kind: 'manual', text: MANUAL_ALSO, target: 'log' });
+  const food = meal.items.length > 0 ? meal : null;
+  post(uid, { kind: 'confirm', note: text, entry: log?.entry ?? {}, meal: food, questions: log?.questions, state: 'open', tools: trace.take() });
+  if (mentionsManual && !log) post(uid, { kind: 'manual', text: MANUAL_ALSO, target: 'log' });
   return true;
 }
 
@@ -259,6 +317,7 @@ export async function add(uid: string, id: string): Promise<void> {
   patchConfirm(uid, id, { state: 'adding' });
   post(uid, { kind: 'user', text: 'Add' });
   busy(uid, 1);
+  const trace = new Trace();
   try {
     const ctx = await ready(uid);
     const closed = (await getDay(uid)) !== null;
@@ -269,6 +328,7 @@ export async function add(uid: string, id: string): Promise<void> {
       total = await addToDayLog(uid, card.entry);
       patchConfirm(uid, id, { total });
     }
+    if (hasEntry && !closed) trace.use('add_to_daily_log', entryText(card.entry));
     const meal = card.meal;
     let badges: string[] = [];
     if (meal && !card.mealSaved) {
@@ -281,6 +341,7 @@ export async function add(uid: string, id: string): Promise<void> {
         totals: totalsOf(meal.items),
       });
       patchConfirm(uid, id, { mealSaved: true });
+      trace.use('save_meal', `${n0(meal.totalKcal)} kcal`);
       // Points and badges are extras: the meal is saved even if they fail.
       badges = await recordActivity(uid, { type: 'meal_logged' }, ctx.profile.badges ?? []).catch(() => []);
     }
@@ -291,11 +352,12 @@ export async function add(uid: string, id: string): Promise<void> {
     else if (hasEntry) lines = [mealLine, 'Today’s score is already closed; water, steps and the rest count from tomorrow.'];
     else lines = [mealLine, 'Today’s score is already closed, so this meal won’t count toward it.'];
     patchConfirm(uid, id, { state: 'added', outcome: !closed ? 'Added' : meal ? 'Meal added' : 'Not added' });
-    say(uid, [...lines.filter((l) => l !== null), ...badgeLines(badges)].join(' '));
+    if (!closed && hasEntry) trace.use('check_daily_targets', current().setup?.targets ? 'compared with your targets' : 'no targets yet');
+    say(uid, [...lines.filter((l) => l !== null), ...badgeLines(badges)].join(' '), trace.take());
     if (!closed && card.questions?.length) say(uid, ['Before you close the day, you can also tell me:', ...card.questions].join('\n'));
   } catch (e) {
     patchConfirm(uid, id, { state: 'open' });
-    say(uid, friendlyError(e));
+    say(uid, friendlyError(e), trace.take());
   } finally {
     busy(uid, -1);
   }
@@ -311,7 +373,7 @@ export function fix(uid: string, id: string): string | null {
 }
 
 /** Closes today: the server scores the day and moves the health score. */
-async function closeToday(uid: string, ctx: Live): Promise<void> {
+async function closeToday(uid: string, ctx: Live, trace: Trace): Promise<void> {
   const { setup, setupError } = current();
   const score = ctx.profile.healthScore;
   if (!setup || score === undefined) {
@@ -325,14 +387,15 @@ async function closeToday(uid: string, ctx: Live): Promise<void> {
   }
   try {
     const day = await closeDay(uid, setup, score, await getDayLog(uid));
+    trace.use('score_day', `${n0(day.dayScore)} points today`);
     update(uid, () => ({ closedToday: true }));
     const badges = await recordActivity(uid, { type: 'checkin_done', meta: { streak: day.streak ?? 0 } }, ctx.profile.badges ?? []).catch(() => []);
     const move =
       Math.abs(day.scoreAfter - day.scoreBefore) < 0.05 ? `Your score is ${n0(day.scoreAfter)}, unchanged.` : `Your score: ${scoreMove(day.scoreBefore, day.scoreAfter)}.`;
     const text = [`Day closed. Today’s points: ${n0(day.dayScore)}.`, move, ...badgeLines(badges)].join(' ');
-    post(uid, { kind: 'closed', text, items: day.items });
+    post(uid, { kind: 'closed', text, items: day.items, tools: trace.take() });
   } catch (e) {
-    say(uid, friendlyError(e));
+    say(uid, friendlyError(e), trace.take());
   }
 }
 

@@ -17,7 +17,7 @@ import { BackLink, Chip, Notice, Screen } from '@/ui/components';
 import { C, PAD, typo } from '@/ui/theme';
 
 const WHY = 'Why did my score drop?';
-const SUMMARY = 'Sum up this week';
+const SUMMARY = 'Summarize this week';
 const CLOSE = 'Close the day';
 
 /**
@@ -87,7 +87,7 @@ export default function ChatScreen() {
           value={text}
           onChangeText={setText}
           onSend={submit}
-          placeholder="Ask, or write what you ate"
+          placeholder="Ask, or tell me what you had"
           inputRef={input}
           autoFocus={params.intent === 'log'}
           keepKeyboard
