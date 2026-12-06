@@ -6,7 +6,7 @@ import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, View
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { friendlyError } from '@/lib/errors';
-import { compress, pickImage } from '@/services/media';
+import { compress, liveCameraBlocked, pickImage } from '@/services/media';
 import type { PickedImage } from '@/services/media';
 import { draftFromPhoto } from '@/state/mealDraft';
 import { Button, Notice } from '@/ui/components';
@@ -32,7 +32,9 @@ export default function CameraScreen() {
     return () => sub.remove();
   }, [getPermission]);
 
-  const granted = permission?.granted ?? false;
+  // On a plain-HTTP site the browser blocks the live camera: the phone's own photo picker takes over.
+  const fileOnly = liveCameraBlocked();
+  const granted = !fileOnly && (permission?.granted ?? false);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/food'));
 
@@ -62,7 +64,7 @@ export default function CameraScreen() {
   };
 
   const shoot = () =>
-    take(async () => {
+    fileOnly ? take(() => pickImage('camera')) : take(async () => {
       const photo = await camera.current?.takePictureAsync({ quality: 0.8 });
       return photo ? compress(photo.uri) : null;
     });
@@ -84,7 +86,12 @@ export default function CameraScreen() {
       </View>
 
       <View style={styles.viewfinder}>
-        {granted ? (
+        {fileOnly ? (
+          <View style={styles.ask}>
+            <Glyph name="camera" size={32} color={C.line} />
+            <Text style={styles.askText}>Tap the button below to take a photo of your plate, or pick one from your gallery.</Text>
+          </View>
+        ) : granted ? (
           <>
             <CameraView
               ref={camera}
@@ -141,12 +148,12 @@ export default function CameraScreen() {
         </View>
         <Pressable
           onPress={shoot}
-          disabled={!granted || !ready || busy}
+          disabled={!fileOnly && (!granted || !ready || busy)}
           accessibilityRole="button"
           accessibilityLabel="Take photo"
-          aria-disabled={!granted || !ready || busy}
+          aria-disabled={!fileOnly && (!granted || !ready || busy)}
           aria-busy={busy}
-          style={({ pressed }) => [styles.shutter, (!granted || !ready) && !busy && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}>
+          style={({ pressed }) => [styles.shutter, !fileOnly && (!granted || !ready) && !busy && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}>
           <View style={styles.shutterInner}>{busy ? <ActivityIndicator color={C.ink} /> : null}</View>
         </Pressable>
         <View style={styles.side} />
