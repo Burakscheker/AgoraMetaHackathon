@@ -2,7 +2,8 @@ import "server-only";
 import { runAgent, type AgentTool } from "../llm/agent.ts";
 import { canSearchWeb, resolveProvider } from "../llm/client.ts";
 import { jsonSchemaOf } from "../llm/structured.ts";
-import { foodKey, type MealModelOutput, type ResolvedFood, unknownPicks } from "./meal.ts";
+import type { LookupRequest } from "./lookup.ts";
+import { foodKey, type ResolvedFood } from "./meal.ts";
 import { AgentAnswerSchema, calculate, searchFoodTable, toResolvedFood, type AgentAnswer } from "./research.ts";
 
 /**
@@ -11,7 +12,8 @@ import { AgentAnswerSchema, calculate, searchFoodTable, toResolvedFood, type Age
  * the table under other names and Open Food Facts are searched first, then a model weighs that
  * evidence with tools of its own: the web (Groq's browser_search), Open Food Facts again with a better
  * query, and a calculator. Every value it brings back is checked (research.ts) before it reaches the
- * meal; whatever fails stays "not in the list", as before.
+ * meal; whatever fails stays "not in the list", as before. It is the last step of a lookup
+ * (lookup.ts): the person's own foods, the table and the caches are tried first.
  *
  * FOOD_AGENT=off turns it off. LLM_AGENT_MODEL picks its model; on Groq the large gpt-oss, with the
  * small one behind it. The free tier counts tokens a minute per model (8000) and one web search can
@@ -128,7 +130,8 @@ const cache = new Map<string, { at: number; food: ResolvedFood | null }>();
 const HIT_MS = 6 * 3600_000;
 const MISS_MS = 3600_000;
 
-function cached(key: string): ResolvedFood | null | undefined {
+/** A finding this server remembers: a food, null for a recent miss, undefined when it was never asked. */
+export function recentFinding(key: string): ResolvedFood | null | undefined {
   const hit = cache.get(key);
   if (!hit) return undefined;
   if (Date.now() - hit.at > (hit.food ? HIT_MS : MISS_MS)) {
@@ -153,32 +156,31 @@ function agentModels(): string[] | undefined {
 }
 
 /** What is known about one food before the model starts: similar table foods and Open Food Facts products. */
-async function evidenceFor(pick: MealModelOutput["items"][number]) {
+async function evidenceFor(pick: LookupRequest) {
   const name = pick.name.trim().slice(0, 60);
   const products = await lookupPackagedFood(name).catch(() => []);
   return {
     query: name,
-    inMeal: `${pick.amount} ${pick.unit}`,
+    inMeal: `${pick.amount ?? 1} ${pick.unit?.trim().slice(0, 20) || "portion"}`,
     table: searchFoodTable(name, 3),
     openFoodFacts: products,
   };
 }
 
 /**
- * Looks up the foods of a meal that the table does not have. Never throws: a failed or slow lookup
- * leaves those foods out of the meal, with the usual "not in the list" note.
+ * Researches foods nothing else knew (at most four a request), by foodKey of the asked name. Never
+ * throws: a failed or slow lookup leaves those foods out of the meal, with the usual "not in the
+ * list" note. What it finds, and what it could not, is remembered here for a while.
  */
-export async function researchUnknownFoods(raw: MealModelOutput): Promise<Map<string, ResolvedFood>> {
+export async function researchFoods(requests: readonly LookupRequest[]): Promise<Map<string, ResolvedFood>> {
   const found = new Map<string, ResolvedFood>();
   if (process.env.FOOD_AGENT === "off") return found;
 
-  const todo: MealModelOutput["items"] = [];
-  for (const pick of unknownPicks(raw)) {
+  const todo: LookupRequest[] = [];
+  for (const pick of requests) {
     const key = foodKey(pick.name);
     if (!key || todo.some((p) => foodKey(p.name) === key)) continue;
-    const hit = cached(key);
-    if (hit) found.set(key, hit);
-    else if (hit === undefined && todo.length < MAX_FOODS) todo.push(pick);
+    if (todo.length < MAX_FOODS) todo.push(pick);
   }
   if (todo.length === 0) return found;
 
