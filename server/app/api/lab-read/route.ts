@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ApiError, LLM_LIMIT, methodNotAllowed, parseBody, preflight, route } from "@/lib/http";
-import { pdfText, readReport, validateReading } from "@/lib/labs/agents";
-import { checkDate, combine } from "@/lib/labs/markers";
+import { pdfText, readReport, summarize, validateReading } from "@/lib/labs/agents";
+import { checkDate, combine, isOptimal, statusOf } from "@/lib/labs/markers";
 
 const Body = z.object({
   /** Base64 PDF, optionally as a data URI. */
@@ -11,7 +11,7 @@ const Body = z.object({
 /**
  * Blood-test PDF → the five scored values. The reader agent finds them, the validation2 agent checks
  * them, and every number is matched against the report text; only values that pass all three come
- * back. The PDF and its text are not stored.
+ * back, with an earlier result when the report prints one and both checks pass, and a checked summary. The PDF and its text are not stored.
  */
 export const POST = route(
   async ({ req }) => {
@@ -25,12 +25,15 @@ export const POST = route(
     const { reader, model: readerModel } = await readReport(text);
     const { data: validator, model: validatorModel } = await validateReading(text, reader);
     const { values, rejected } = combine(text, reader, validator);
+    const summary = await summarize(values.map((v) => ({ ...v, status: statusOf(v.id, v.value), optimal: isOptimal(v.id, v.value) })));
 
     return Response.json({
       date: checkDate(reader.date),
       fasting: reader.fasting,
       values,
       rejected,
+      /** Written by the reader agent and checked by validation2 and against the values; null if it failed a check. */
+      summary,
       agents: { reader: readerModel, validator: validatorModel },
     });
   },

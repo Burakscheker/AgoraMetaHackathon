@@ -73,6 +73,8 @@ export const ReaderSchema = z.object({
       unit: z.string(),
       /** The report line the value came from, copied as it is. */
       line: z.string(),
+      /** The previous result the report prints for this test, exactly as printed, or "" if none. */
+      previous: z.string(),
     }),
   ),
 });
@@ -86,6 +88,8 @@ export const ValidatorSchema = z.object({
       verdict: z.enum(["confirmed", "wrong", "not_in_report"]),
       /** One short sentence: why. */
       reason: z.string(),
+      /** The previous result the reader gave: "confirmed" only if the report prints it as this test's earlier result; "none" if the reader gave none. */
+      previous_verdict: z.enum(["confirmed", "wrong", "none"]),
     }),
   ),
 });
@@ -122,6 +126,8 @@ export interface CheckedValue {
   /** In the app's unit, rounded (one decimal for HbA1c). */
   value: number;
   unit: "mg/dL" | "%";
+  /** The earlier result the report prints, in the app's unit, when both checks passed. */
+  previous?: number;
 }
 
 export type Rejection = { id: LabId; label: string; reason: string };
@@ -138,15 +144,32 @@ export function checkAgainstText(text: string, v: ReaderOutput["values"][number]
   if (converted === null) return { ok: false, reason: `Unknown unit "${v.unit}".` };
   if (converted < m.plausible[0] || converted > m.plausible[1]) return { ok: false, reason: `${converted.toFixed(1)} ${m.unit} is outside the possible range.` };
 
-  const lines = text.split(/\r?\n/);
-  const named = (line: string) => m.aliases.some((a) => squash(line).includes(a));
-  const hasNumber = (line: string) => new RegExp(`(^|[^\\d.,])${v.printed.trim().replace(/[.,]/g, "[.,]")}([^\\d]|$)`).test(line);
-  // The name and the number on the same line, or the number on the line right after the name (tables split across lines).
-  const found = lines.some((line, i) => hasNumber(line) && (named(line) || (i > 0 && named(lines[i - 1])) || (i > 1 && named(lines[i - 2]))));
-  if (!found) return { ok: false, reason: `${v.printed} was not found next to "${m.label}" in the report.` };
+  if (!printedNear(text, v.id, v.printed)) return { ok: false, reason: `${v.printed} was not found next to "${m.label}" in the report.` };
 
   const value = v.id === "hba1c" ? Math.round(converted * 10) / 10 : Math.round(converted);
   return { ok: true, value: { id: v.id, label: m.label, value, unit: m.unit } };
+}
+
+/** Whether `printed` is in the report on a line that names the marker, or within two lines after one (tables split across lines). */
+export function printedNear(text: string, id: LabId, printed: string): boolean {
+  const m = MARKERS[id];
+  const lines = text.split(/\r?\n/);
+  const named = (line: string) => m.aliases.some((a) => squash(line).includes(a));
+  const number = new RegExp(`(^|[^\\d.,])${printed.trim().replace(/[.,]/g, "[.,]")}([^\\d]|$)`);
+  return lines.some((line, i) => number.test(line) && (named(line) || (i > 0 && named(lines[i - 1])) || (i > 1 && named(lines[i - 2]))));
+}
+
+/** The earlier result, in the app's unit, if it parses, is plausible and is printed next to the marker; else undefined. */
+export function checkPrevious(text: string, v: ReaderOutput["values"][number]): number | undefined {
+  const printed = v.previous?.trim();
+  if (!printed || printed === v.printed.trim()) return undefined;
+  const n = parsePrinted(printed);
+  if (n === null) return undefined;
+  const converted = toAppUnit(v.id, n, v.unit);
+  const m = MARKERS[v.id];
+  if (converted === null || converted < m.plausible[0] || converted > m.plausible[1]) return undefined;
+  if (!printedNear(text, v.id, printed)) return undefined;
+  return v.id === "hba1c" ? Math.round(converted * 10) / 10 : Math.round(converted);
 }
 
 /** A sample date the report prints, or null if it is not a real yyyy-mm-dd in the past 5 years. */
@@ -180,7 +203,75 @@ export function combine(text: string, reader: ReaderOutput, validator: Validator
       rejected.push({ id: v.id, label, reason: verdict ? `Validation: ${verdict.reason}` : "The validation agent did not confirm it." });
       continue;
     }
-    values.push(textCheck.value);
+    const previous = verdict.previous_verdict === "confirmed" ? checkPrevious(text, v) : undefined;
+    values.push(previous === undefined ? textCheck.value : { ...textCheck.value, previous });
   }
   return { values, rejected };
+}
+
+/** The short overall summary the reader agent writes from the checked values. */
+export const SummarySchema = z.object({
+  /** Two or three plain sentences. */
+  summary: z.string(),
+});
+
+/** validation2's check of that summary. */
+export const SummaryCheckSchema = z.object({
+  ok: z.boolean(),
+  /** What is wrong, if anything: a number or status that does not match, a diagnosis, a dose. */
+  problems: z.array(z.string()),
+});
+
+/** The range limits the app shows (mobile/src/services/labRanges.ts), so the summary may name them. */
+export const RANGE_LIMITS = [70, 72, 90, 99, 100, 125, 126, 5.4, 5.7, 6.4, 6.5, 130, 159, 160, 190, 40, 50, 60, 150, 199, 200];
+
+/**
+ * The check that needs no model: every number in the summary is one of the values, an earlier
+ * result or the change since it, a range limit the app shows, or a small count. Any other number
+ * means the summary is dropped.
+ */
+export function summaryNumbersOk(summary: string, values: CheckedValue[]): boolean {
+  const allowed = new Set<number>(RANGE_LIMITS);
+  for (const v of values) {
+    allowed.add(v.value);
+    if (v.previous !== undefined) {
+      allowed.add(v.previous);
+      allowed.add(Math.round(Math.abs(v.value - v.previous) * 10) / 10);
+    }
+  }
+  for (let i = 0; i <= 10; i++) allowed.add(i);
+  const found = summary.match(/\d+(?:[.,]\d+)?/g) ?? [];
+  return found.every((t) => allowed.has(Number(t.replace(",", "."))));
+}
+
+/** Status against the standard range, as the app's lab score (mobile/src/services/labs.ts classify). */
+export function statusOf(id: LabId, v: number): "normal" | "borderline" | "risk" {
+  switch (id) {
+    case "glucose_fasting":
+      return v < 100 ? "normal" : v < 126 ? "borderline" : "risk";
+    case "hba1c":
+      return v < 5.7 ? "normal" : v < 6.5 ? "borderline" : "risk";
+    case "ldl":
+      return v < 130 ? "normal" : v < 160 ? "borderline" : "risk";
+    case "hdl":
+      return v >= 40 ? "normal" : "risk";
+    case "triglycerides":
+      return v < 150 ? "normal" : v < 200 ? "borderline" : "risk";
+  }
+}
+
+/** In the optimal range the app shows (mobile/src/services/labRanges.ts). */
+export function isOptimal(id: LabId, v: number): boolean {
+  switch (id) {
+    case "glucose_fasting":
+      return v >= 72 && v <= 90;
+    case "hba1c":
+      return v < 5.4;
+    case "ldl":
+      return v < 100;
+    case "hdl":
+      return v >= 60;
+    case "triglycerides":
+      return v < 100;
+  }
 }

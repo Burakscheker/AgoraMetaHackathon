@@ -2,16 +2,13 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { LabMarkerCard, STATUS_TONE } from '@/features/you/LabMarkerCard';
 import { useLabUpload } from '@/features/you/useLabUpload';
 import { fromIso, fullDate } from '@/lib/dates';
 import { signed } from '@/lib/format';
 import { LAB_POINTS, LAB_STATUS_LABEL, lastLab } from '@/services/labs';
-import type { LabStatus } from '@/services/labs';
-import { BackLink, Button, EmptyState, H2, ListCard, ListRow, Notice, Screen, Small, Tag } from '@/ui/components';
+import { BackLink, Button, Card, EmptyState, H2, ListCard, ListRow, Notice, Screen, Small, Tag } from '@/ui/components';
 import { C, num, S, typo } from '@/ui/theme';
-
-/** The design's status chips: outlined when normal, yellow when borderline, black at risk. */
-const STATUS_TONE: Record<LabStatus, 'outline' | 'yellow' | 'ink'> = { normal: 'outline', borderline: 'yellow', risk: 'ink' };
 
 export default function LabScreen() {
   const router = useRouter();
@@ -97,11 +94,31 @@ export default function LabScreen() {
         </ListCard>
       ) : null}
 
-      {result.tip ? (
-        <Notice tone="tip" title={result.tip.title}>
-          {result.tip.body}
-        </Notice>
-      ) : null}
+      <Card style={{ gap: S.sm }}>
+        <Text style={typo.bodySemibold}>Overview</Text>
+        <Text style={typo.body}>{result.summary}</Text>
+        <View style={styles.counts}>
+          <Text style={typo.small}>{`${result.values.filter((v) => v.optimal).length} optimal`}</Text>
+          <Text style={typo.small}>{`${result.values.filter((v) => v.status === 'normal').length} normal`}</Text>
+          <Text style={typo.small}>{`${result.values.filter((v) => v.status !== 'normal').length} to look at`}</Text>
+        </View>
+        <Text style={typo.small}>
+          {result.summaryBy === 'agents'
+            ? 'Written by the reader agent and checked by the validation agent against your values.'
+            : 'Written from your values.'}
+        </Text>
+      </Card>
+
+      <View style={styles.block}>
+        <Text style={typo.bodySemibold}>Value by value</Text>
+        <Text style={typo.small}>The standard range is what the score uses; the optimal range is a stricter target linked with better long-term health.</Text>
+      </View>
+      {[...result.values]
+        .sort((a, b) => rank(b) - rank(a))
+        .map((v) => (
+          <LabMarkerCard key={v.id} value={v} />
+        ))}
+
       <Small>Not medical advice. Talk to your doctor about your results.</Small>
 
       <View style={styles.grow} />
@@ -110,7 +127,11 @@ export default function LabScreen() {
   );
 }
 
+/** Values to look at first: risk, then borderline, then normal but not optimal. */
+const rank = (v: { status: string; optimal: boolean }) => (v.status === 'risk' ? 3 : v.status === 'borderline' ? 2 : v.optimal ? 0 : 1);
+
 const styles = StyleSheet.create({
+  counts: { flexDirection: 'row', gap: S.md },
   block: { gap: 4 },
   totalRow: { flexDirection: 'row', alignItems: 'baseline', gap: S.sm },
   total: { ...num(48, 'extrabold'), lineHeight: 48, letterSpacing: -1.5 },

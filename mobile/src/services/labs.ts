@@ -4,6 +4,7 @@ import { daysAgo } from '@/lib/dates';
 import { n0, n1 } from '@/lib/format';
 
 import { apiPost, SERVER_URL } from './api';
+import { isOptimal } from './labRanges';
 
 /**
  * Blood tests. The person uploads a lab report as a PDF; five values earn up to 50 points for 365
@@ -23,7 +24,11 @@ export interface LabValue {
   /** "94 mg/dL", "5.4%". */
   display: string;
   status: LabStatus;
+  /** Also in the stricter optimal range (services/labRanges.ts). */
+  optimal: boolean;
   points: number;
+  /** The earlier result the report prints for this test, checked like the value; absent if none. */
+  previous?: number;
 }
 
 export interface LabResult {
@@ -40,6 +45,10 @@ export interface LabResult {
   fileName: string | null;
   /** Values the agents found but could not confirm, with the reason: not used. */
   rejected: { label: string; reason: string }[];
+  /** The overall picture in two or three sentences. */
+  summary: string;
+  /** 'agents': written by the reader agent and checked by validation2; 'app': written by the app from the values. */
+  summaryBy: 'agents' | 'app';
 }
 
 export const LAB_STATUS_LABEL: Record<LabStatus, string> = { normal: 'Normal', borderline: 'Borderline', risk: 'Risk' };
@@ -63,16 +72,30 @@ export function classify(id: LabId, v: number): LabStatus {
   }
 }
 
-const value = (id: LabId, label: string, v: number, display: string): LabValue => {
+const value = (id: LabId, label: string, v: number, display: string, previous?: number): LabValue => {
   const status = classify(id, v);
-  return { id, label, value: v, display, status, points: LAB_POINTS[status] };
+  return { id, label, value: v, display, status, optimal: isOptimal(id, v), points: LAB_POINTS[status], ...(previous === undefined ? {} : { previous }) };
 };
+
+const list = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/** The summary when the agents' one is missing or failed a check: counts and what to look at first. */
+export function summaryOf(values: LabValue[]): string {
+  const off = values.filter((v) => v.status !== 'normal');
+  const optimal = values.filter((v) => v.optimal);
+  const parts = [
+    `${values.length - off.length} of ${values.length} values are in the normal range${optimal.length ? `, ${optimal.length} of them also in the optimal range` : ''}.`,
+  ];
+  if (off.length) parts.push(`${list(off.map((v) => v.label))} ${off.length === 1 ? 'deserves' : 'deserve'} attention first.`);
+  else if (optimal.length < values.length) parts.push(`${list(values.filter((v) => !v.optimal).map((v) => v.label))} could still move toward optimal.`);
+  return parts.join(' ');
+}
 
 function sampleLab(fileName: string | null): LabResult {
   const values = [
     value('glucose_fasting', 'Fasting glucose', 94, '94 mg/dL'),
     value('hba1c', 'HbA1c', 5.4, `${n1(5.4)}%`),
-    value('ldl', 'LDL cholesterol', 142, '142 mg/dL'),
+    value('ldl', 'LDL cholesterol', 142, '142 mg/dL', 151),
     value('hdl', 'HDL cholesterol', 48, '48 mg/dL'),
     value('triglycerides', 'Triglycerides', 160, '160 mg/dL'),
   ];
@@ -91,6 +114,8 @@ function sampleLab(fileName: string | null): LabResult {
     sample: true,
     fileName,
     rejected: [],
+    summary: summaryOf(values),
+    summaryBy: 'app',
   };
 }
 
@@ -114,8 +139,10 @@ const MAX_PDF_BYTES = 5_000_000;
 interface LabReadResponse {
   date: string | null;
   fasting: 'yes' | 'no' | 'unknown';
-  values: { id: LabId; label: string; value: number; unit: 'mg/dL' | '%' }[];
+  values: { id: LabId; label: string; value: number; unit: 'mg/dL' | '%'; previous?: number }[];
   rejected: { id: LabId; label: string; reason: string }[];
+  /** Checked by validation2 and against the values; null if it failed a check (older servers leave it out). */
+  summary?: string | null;
 }
 
 /** The picked file as base64 (web: a blob: URL, native: a file:// URI; fetch reads both). */
@@ -146,7 +173,7 @@ export async function readLab(file: PickedFile | null): Promise<LabResult> {
     const why = res.rejected.length ? ` ${res.rejected.map((r) => `${r.label}: ${r.reason}`).join(' ')}` : '';
     throw new Error(`No glucose, HbA1c or cholesterol values could be read and checked in this PDF.${why}`);
   }
-  const values = res.values.map((v) => value(v.id, v.label, v.value, v.unit === '%' ? `${n1(v.value)}%` : `${n0(v.value)} mg/dL`));
+  const values = res.values.map((v) => value(v.id, v.label, v.value, v.unit === '%' ? `${n1(v.value)}%` : `${n0(v.value)} mg/dL`, v.previous));
   const fromValues = values.reduce((s, v) => s + v.points, 0);
   return {
     date: res.date ?? daysAgo(0),
@@ -159,6 +186,8 @@ export async function readLab(file: PickedFile | null): Promise<LabResult> {
     sample: false,
     fileName: file.name,
     rejected: res.rejected.map(({ label, reason }) => ({ label, reason })),
+    summary: res.summary || summaryOf(values),
+    summaryBy: res.summary ? 'agents' : 'app',
   };
 }
 
