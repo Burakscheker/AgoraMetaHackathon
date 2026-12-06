@@ -119,6 +119,7 @@ export default function ChatScreen() {
             onFix={edit}
             onChoose={(id, option) => choose(uid, id, option)}
             onStart={() => router.push('/onboarding')}
+            onOpen={(target) => router.push(target === 'log' ? '/log' : '/workout/new')}
           />
         ))}
         {chat.pending > 0 ? (

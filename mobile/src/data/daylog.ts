@@ -43,6 +43,22 @@ export async function getDayLog(uid: string, date = isoDay()): Promise<LogEntry>
   return ((s.data() as DayLogDoc | undefined)?.entry ?? {}) as LogEntry;
 }
 
+/**
+ * The daily log form (app/log.tsx): `set` replaces those fields as typed, `clear` removes fields that
+ * were emptied, and the rest (exercise from an older chat note) stays. Returns the new log.
+ */
+export async function setDayLogFields(uid: string, set: LogEntry, clear: readonly (keyof LogEntry)[], date = isoDay()): Promise<LogEntry> {
+  const ref = logDoc(uid, date);
+  return runTransaction(db, async (tx) => {
+    const current = ((await tx.get(ref)).data() as DayLogDoc | undefined)?.entry ?? {};
+    const next: LogEntry = { ...current, ...set };
+    for (const k of clear) delete next[k];
+    for (const k of Object.keys(next) as (keyof LogEntry)[]) if (next[k] === undefined) delete next[k];
+    tx.set(ref, { date, entry: next, updatedAt: serverTimestamp() });
+    return next;
+  });
+}
+
 /** Adds a confirmed note to today's log and returns the new total. */
 export async function addToDayLog(uid: string, entry: LogEntry, date = isoDay()): Promise<LogEntry> {
   const ref = logDoc(uid, date);
