@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { signIn, signInDemo } from '@/lib/auth';
+import { signIn } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { Body, Card, Field, Ghost, H1, H3, Mono, Notice, Pill, Screen, Small } from '@/ui/components';
 import { C } from '@/ui/theme';
@@ -11,18 +11,18 @@ export default function SignInScreen() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'demo' | 'email' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (kind: 'demo' | 'email', action: () => Promise<void>) => {
-    setBusy(kind);
+  const submit = async () => {
+    setBusy(true);
     setError(null);
     try {
-      await action();
+      await signIn(email, password);
     } catch (e) {
       setError(friendlyError(e));
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -39,13 +39,6 @@ export default function SignInScreen() {
       {error && <Notice tone="error">{error}</Notice>}
 
       <Card>
-        <H3>Try it now</H3>
-        <Small>Opens a demo account filled with two weeks of Ece’s data. Nothing to type.</Small>
-        <Pill label="Try the demo" onPress={() => run('demo', signInDemo)} loading={busy === 'demo'} disabled={busy !== null} />
-        {busy === 'demo' && <Small>Scoring two weeks of history. This can take a few seconds…</Small>}
-      </Card>
-
-      <Card>
         <H3>Sign in</H3>
         <Field
           label="Email"
@@ -59,9 +52,9 @@ export default function SignInScreen() {
         <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" />
         <Pill
           label="Sign in"
-          onPress={() => run('email', () => signIn(email, password))}
-          loading={busy === 'email'}
-          disabled={busy !== null || !email || !password}
+          onPress={submit}
+          loading={busy}
+          disabled={busy || !email || !password}
         />
         <Ghost label="Create account" onPress={() => router.push('/sign-up')} />
       </Card>

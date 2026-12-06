@@ -1,7 +1,6 @@
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
-  signInAnonymously,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
@@ -11,8 +10,6 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { ensureProfile, watchProfile } from '@/data/profile';
-import { seedDemoPersona } from '@/data/seed';
-import { seedDemoExtras } from '@/data/seedExtras';
 import type { UserProfile, WithId } from '@/data/types';
 import { useLive } from '@/data/useLive';
 
@@ -30,7 +27,19 @@ const AuthContext = createContext<AuthState>({ ready: false, user: null, profile
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<{ ready: boolean; user: User | null }>({ ready: false, user: null });
-  useEffect(() => onAuthStateChanged(auth, (user) => setSession({ ready: true, user })), []);
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (user) => {
+        // The demo account is gone: a saved anonymous session is signed out, so the app opens on the sign-in screen.
+        if (user?.isAnonymous) {
+          signOut(auth).catch(() => undefined);
+          setSession({ ready: true, user: null });
+          return;
+        }
+        setSession({ ready: true, user });
+      }),
+    [],
+  );
 
   const uid = session.user?.uid ?? null;
   const { data: profile } = useLive(uid, watchProfile(uid ?? ''), null);
@@ -61,14 +70,6 @@ export async function signUp(name: string, email: string, password: string): Pro
 export async function signIn(email: string, password: string): Promise<void> {
   const { user } = await signInWithEmailAndPassword(auth, email.trim(), password);
   await ensureProfile(user.uid, user.displayName || email.split('@')[0]);
-}
-
-/** An anonymous account filled with the Ece persona: nothing to type on stage. */
-export async function signInDemo(): Promise<void> {
-  const { user } = await signInAnonymously(auth);
-  await ensureProfile(user.uid, 'Ece · demo', 'ece');
-  await seedDemoPersona(user.uid);
-  await seedDemoExtras(user.uid);
 }
 
 export const signOutUser = () => signOut(auth);
