@@ -4,7 +4,7 @@ import { friendlyError } from '@/lib/errors';
 import { pickLabPdf, readLab, setLastLab } from '@/services/labs';
 import type { LabResult } from '@/services/labs';
 
-/** "PDF yükle": pick a lab report, read it, keep the result for the result screen, then `onRead`. */
+/** "Upload PDF": pick a lab report, read it, keep the result for the result screen, then `onRead`. */
 export function useLabUpload(onRead: (result: LabResult) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

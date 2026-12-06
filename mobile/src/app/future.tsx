@@ -15,7 +15,7 @@ import { BackLink, Button, Card, Chip, EmptyState, H2, Notice, Screen, Segmented
 import { C, num, S, typo } from '@/ui/theme';
 
 /**
- * "Böyle devam edersen": two futures of the health score side by side, as ranges. Current you repeats
+ * "If you keep this up": two futures of the health score side by side, as ranges. Current you repeats
  * the last closed days; changed you makes one change on those same days. A Future me card shares it.
  */
 export default function FutureScreen() {
@@ -68,13 +68,13 @@ export default function FutureScreen() {
   if (!loading && !ready) {
     return (
       <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
-        <BackLink label="Geri" />
+        <BackLink label="Back" />
         <EmptyState
-          title="Tahmin için birkaç gün gerekiyor"
+          title="A projection needs a few days"
           body={
             score === undefined || !setup
-              ? 'Önce başlangıç sorularını cevapla; skorun oradan başlıyor.'
-              : `En az ${MIN_DAYS} günü kapatınca, böyle devam edersen skorunun nereye gideceğini gösteririm. Şu an ${closed.length} gün var.`
+              ? 'Answer the starting questions first; your score starts from there.'
+              : `Once you close at least ${MIN_DAYS} days, I can show where your score is headed if you keep this up. You have ${closed.length} so far.`
           }
         />
       </Screen>
@@ -90,29 +90,29 @@ export default function FutureScreen() {
 
   const share = async () => {
     if (!end) return;
-    const text = `Future me · ${span} sağlık skorum yaklaşık ${n0(end.changed[2])} / 1000 olabilir: ${chosen.share} ile (bugün ${n0(score ?? 0)}). Bir tahmin aralığı, sağlık sözü değil. #Agora`;
+    const text = `Future me · ${span} my health score could be about ${n0(end.changed[2])} / 1000 with ${chosen.share} (today ${n0(score ?? 0)}). A projected range, not a health promise. #Agora`;
     try {
       if (Platform.OS === 'web') throw new Error('no share sheet');
       await Share.share({ message: text });
     } catch {
       await Clipboard.setStringAsync(text).catch(() => undefined);
-      flash('Paylaşım metni kopyalandı');
+      flash('Share text copied');
     }
   };
 
   return (
     <View style={{ flex: 1 }}>
       <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
-        <BackLink label="Geri" />
+        <BackLink label="Back" />
         <View style={{ gap: S.xs }}>
-          <H2>Böyle devam edersen</H2>
-          <Small>Son {closed.length} kapanmış gününe göre skorunun gidebileceği aralık. Bir tahmin, sağlık sözü değil.</Small>
+          <H2>If you keep this up</H2>
+          <Small>The range your score could reach, based on your last {closed.length} closed days. A projection, not a health promise.</Small>
         </View>
 
         <Segmented options={HORIZONS.map((h) => ({ value: h.value, label: h.label }))} value={horizon} onChange={setHorizon} />
         <View style={styles.chips}>
           {levers.map((l) => (
-            <Chip key={l.id} label={l.chip} active={l.id === lever} onPress={() => setLever(l.id)} accessibilityLabel={`Değişiklik: ${l.change}`} />
+            <Chip key={l.id} label={l.chip} active={l.id === lever} onPress={() => setLever(l.id)} accessibilityLabel={`Change: ${l.change}`} />
           ))}
         </View>
 
@@ -120,28 +120,28 @@ export default function FutureScreen() {
 
         {!result ? (
           <Card style={styles.loading}>
-            <ActivityIndicator color={C.ink} accessibilityLabel="Tahmin hesaplanıyor" />
+            <ActivityIndicator color={C.ink} accessibilityLabel="Calculating the projection" />
           </Card>
         ) : (
           <>
             <Card style={[styles.twin, busy && { opacity: 0.5 }]}>
-              <Text style={typo.bodySemibold}>Şimdiki sen</Text>
-              <Small>Son günlerin aynen tekrar ederse</Small>
+              <Text style={typo.bodySemibold}>You now</Text>
+              <Small>If your recent days repeat as they are</Small>
               <FanChart days={result.days} q={result.now} color={C.now} lo={lo} hi={hi} baseline={score ?? 0} />
             </Card>
             <Card style={[styles.twin, busy && { opacity: 0.5 }]}>
-              <Text style={typo.bodySemibold}>Değişen sen</Text>
+              <Text style={typo.bodySemibold}>You, changed</Text>
               <Small>{chosen.change}</Small>
               <FanChart days={result.days} q={result.changed} color={C.ink} lo={lo} hi={hi} baseline={score ?? 0} />
             </Card>
-            <Small>Koyu bant: olasılıkların ortadaki %50’si. Açık bant: %80’i. Kesik çizgi bugünkü skorun.</Small>
+            <Small>Dark band: the middle 50% of outcomes. Light band: 80%. The dashed line is your score today.</Small>
 
             {end ? (
               <Notice>
-                {`${span} skorun büyük ihtimalle ${n0(end.now[0])}–${n0(end.now[4])} arasında (ortanca ${n0(end.now[2])}). `}
+                {`${capitalize(span)} your score will most likely be ${n0(end.now[0])}–${n0(end.now[4])} (median ${n0(end.now[2])}). `}
                 {gain >= 1
-                  ? `${chosen.change}: ${n0(end.changed[0])}–${n0(end.changed[4])} (ortanca ${n0(end.changed[2])}), ${signed(gain)} puan.`
-                  : 'Bu değişikliği son günlerinde zaten yapıyorsun; skoruna fark etmiyor. Başka birini dene.'}
+                  ? `${chosen.change}: ${n0(end.changed[0])}–${n0(end.changed[4])} (median ${n0(end.changed[2])}), ${signed(gain)} points.`
+                  : 'You already do this on your recent days, so it makes no difference to your score. Try another one.'}
               </Notice>
             ) : null}
 
@@ -150,9 +150,9 @@ export default function FutureScreen() {
                 <Text style={styles.storyLabel}>Future me · {span}</Text>
                 <Text style={num(56, 'extrabold')}>{n0(end.changed[2])}</Text>
                 <Text style={typo.small}>
-                  {chosen.share} ile · bugün {n0(score ?? 0)} · {signed(gain)} puan
+                  with {chosen.share} · today {n0(score ?? 0)} · {signed(gain)} points
                 </Text>
-                <Button label="Paylaş" variant="outline" size="md" onPress={share} />
+                <Button label="Share" variant="outline" size="md" onPress={share} />
               </Card>
             ) : null}
           </>
@@ -162,6 +162,8 @@ export default function FutureScreen() {
     </View>
   );
 }
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const styles = StyleSheet.create({
   content: { paddingTop: S.md },

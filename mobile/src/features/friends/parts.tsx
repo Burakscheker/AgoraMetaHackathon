@@ -6,7 +6,7 @@ import { C, F, RADIUS, S, typo } from '@/ui/theme';
 
 import { changeText } from './text';
 
-/** "+ Arkadaş ekle" beside a 24px title: a text link with a 44px touch area that does not grow the row. */
+/** "+ Add friend" beside a 24px title: a text link with a 44px touch area that does not grow the row. */
 export function HeaderLink({ label, onPress, accessibilityLabel }: { label: string; onPress: () => void; accessibilityLabel: string }) {
   return (
     <Pressable
@@ -21,22 +21,22 @@ export function HeaderLink({ label, onPress, accessibilityLabel }: { label: stri
 }
 
 /**
- * "Tebrik et": the 52px page button (primary) or the 44px one inside the ranking banner (outline).
+ * "Cheer": the 52px page button (primary) or the 44px one inside the ranking banner (outline).
  * Agora has no messaging, so it opens the share sheet with a congratulation and the hint says so.
  */
 export function CheerButton({ onPress, variant = 'primary' }: { onPress: () => void; variant?: 'primary' | 'outline' }) {
   return (
     <Button
-      label="Tebrik et"
+      label="Cheer"
       variant={variant}
       size={variant === 'primary' ? 'lg' : 'md'}
       onPress={onPress}
-      accessibilityHint="Paylaşım menüsünü bir tebrik mesajıyla açar. Uygulamada mesajlaşma yok; mesajı oradan gönderirsin."
+      accessibilityHint="Opens the share menu with a congratulations message. Agora has no messaging, so you send it from there."
     />
   );
 }
 
-/** "Dünden 4 puan yukarıda": yellow when the score went up, gray otherwise. */
+/** "Up 4 points since yesterday": yellow when the score went up, gray otherwise. */
 export function ChangePill({ delta, since }: { delta: number; since: 'day' | 'week' }) {
   return (
     <View style={[styles.pill, { backgroundColor: Math.round(delta) > 0 ? C.yellow : C.soft }]}>
@@ -96,7 +96,7 @@ export function InputField({ label, style, ...props }: TextInputProps & { label:
 }
 
 export function Loading() {
-  return <ActivityIndicator color={C.ink} style={{ paddingVertical: S.lg }} accessibilityLabel="Yükleniyor" />;
+  return <ActivityIndicator color={C.ink} style={{ paddingVertical: S.lg }} accessibilityLabel="Loading" />;
 }
 
 const styles = StyleSheet.create({

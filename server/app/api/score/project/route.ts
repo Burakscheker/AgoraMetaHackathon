@@ -24,7 +24,7 @@ const Body = z.object({
 export const POST = route(
   async ({ req }) => {
     const { currentScore, body, tobaccoBaselinePerDay, days, lever, horizon } = await parseBody(req, Body, 200_000);
-    if (days.length < MIN_DAYS) throw new ApiError(400, "TOO_FEW_DAYS", `Tahmin için en az ${MIN_DAYS} kapanmış gün gerekiyor.`);
+    if (days.length < MIN_DAYS) throw new ApiError(400, "TOO_FEW_DAYS", `A projection needs at least ${MIN_DAYS} closed days.`);
     const cfg = loadScoringConfig();
     const result = project({ currentScore, days, ctx: { targets: defaultTargets(body, cfg), tobaccoBaselinePerDay }, lever, horizon }, cfg);
     return Response.json({ ...result, max: cfg.initial.max, basedOnDays: days.length });

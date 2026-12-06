@@ -42,19 +42,19 @@ function Sparkline({ points }: { points: readonly Point[] }) {
   );
 }
 
-/** One "Değişimin" card on the You tab: the headline value, its 30-day change and a sparkline. Opens the trend screen. */
+/** One "Your trends" card on the You tab: the headline value, its 30-day change and a sparkline. Opens the trend screen. */
 export function SparkCard({ metric, points, today, loading, onPress }: { metric: MetricId; points: readonly Point[]; today: string; loading: boolean; onPress: () => void }) {
   const info = METRIC[metric];
-  // Nothing until the series has settled: kilo would first show the survey weight, then the last weigh-in.
+  // Nothing until the series has settled: weight would first show the survey weight, then the last weigh-in.
   const shown = loading ? [] : points;
   const value = headline(metric, shown, today);
   const change = change30(metric, shown, today);
-  const title = info.sample ? `${info.title} (örnek veri)` : info.title;
+  const title = info.sample ? `${info.title} (sample data)` : info.title;
   const label = loading
-    ? `${title}: yükleniyor. Grafiği aç`
+    ? `${title}: loading. Opens the chart`
     : value === null
-      ? `${title}: henüz kayıt yok. Grafiği aç`
-      : `${title}: ${formatValue(metric, value)} ${info.unit}${change !== null ? `, 30 günde ${formatChange(metric, change)}` : ''}. Grafiği aç`;
+      ? `${title}: nothing logged yet. Opens the chart`
+      : `${title}: ${formatValue(metric, value)} ${info.unit}${change !== null ? `, ${formatChange(metric, change)} in 30 days` : ''}. Opens the chart`;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}>
       <View style={styles.text}>
@@ -72,7 +72,7 @@ export function SparkCard({ metric, points, today, loading, onPress }: { metric:
           {/* A sample series shows the tag beside its number instead of a change (the 130px row has no room for both). */}
           {info.sample ? (
             <View style={styles.tag}>
-              <Tag label="Örnek" />
+              <Tag label="Sample" />
             </View>
           ) : change !== null ? (
             <Text style={styles.change}>{formatChange(metric, change)}</Text>

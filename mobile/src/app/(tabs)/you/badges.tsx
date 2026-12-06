@@ -11,18 +11,21 @@ import { BackLink, Card, H2, ListCard, Notice, Screen, Section } from '@/ui/comp
 import { Glyph } from '@/ui/icons';
 import { C, F, num, S, typo } from '@/ui/theme';
 
-/** "Son 7 gün: pazartesi, salı kapatıldı; pazar boş; bugün henüz kapatılmadı". */
+/** "Last 7 days: Monday, Tuesday closed; Sunday empty; today not closed yet". */
+/** 1 → "1 day", 5 → "5 days". */
+const dayCount = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
 function describeWeek(week: readonly string[], closed: ReadonlySet<string>, today: string): string {
-  const name = (iso: string) => WEEKDAYS[fromIso(iso).getDay()].toLocaleLowerCase('tr');
+  const name = (iso: string) => WEEKDAYS[fromIso(iso).getDay()];
   const past = week.filter((d) => d !== today);
   const done = past.filter((d) => closed.has(d)).map(name);
   const empty = past.filter((d) => !closed.has(d)).map(name);
   const parts = [
-    done.length ? `${done.join(', ')} kapatıldı` : null,
-    empty.length ? `${empty.join(', ')} boş` : null,
-    closed.has(today) ? 'bugün kapatıldı' : 'bugün henüz kapatılmadı',
+    done.length ? `${done.join(', ')} closed` : null,
+    empty.length ? `${empty.join(', ')} empty` : null,
+    closed.has(today) ? 'today closed' : 'today not closed yet',
   ];
-  return `Son 7 gün: ${parts.filter(Boolean).join('; ')}`;
+  return `Last 7 days: ${parts.filter(Boolean).join('; ')}`;
 }
 
 /** One day of the week strip: yellow with a check when closed, dashed while today is open, gray when missed. */
@@ -50,19 +53,19 @@ export default function BadgesScreen() {
   const owned = profile?.badges ?? [];
   const earned = BADGES.filter((b) => owned.includes(b.id)).length;
   const rule = todayClosed
-    ? `Bugün kapandı, seri ${streak} gün.`
-    : `Bugünü bu akşam kapatırsan seri ${streak + 1} güne çıkar. Bir günü boş bırakırsan sıfırdan başlar.`;
+    ? `Day closed. Your streak is ${dayCount(streak)}.`
+    : `Close today this evening and your streak goes to ${dayCount(streak + 1)}. Skip a day and it starts over.`;
 
   return (
     <Screen contentStyle={{ paddingTop: S.md }}>
-      <BackLink label="Bugün" />
-      <H2>Seri ve rozetler</H2>
+      <BackLink label="Today" />
+      <H2>Streak and badges</H2>
       {days.error ? <Notice tone="error">{friendlyError(days.error)}</Notice> : null}
 
       <Card>
         <View style={styles.streakRow}>
           <Text style={styles.streak}>{days.loading ? '—' : streak}</Text>
-          <Text style={[typo.body, { color: C.mute }]}>gün üst üste kayıt girdin</Text>
+          <Text style={[typo.body, { color: C.mute }]}>{streak === 1 ? 'day' : 'days'} in a row logged</Text>
         </View>
         <View style={styles.week} accessible accessibilityRole="image" accessibilityLabel={describeWeek(week, closed, today)}>
           {week.map((date) => (
@@ -72,7 +75,7 @@ export default function BadgesScreen() {
         {days.loading ? null : <Text style={typo.small}>{rule}</Text>}
       </Card>
 
-      <Section title={`Rozetler, ${BADGES.length}'te ${earned}`}>
+      <Section title={`Badges, ${earned} of ${BADGES.length}`}>
         <ListCard>
           {BADGES.map((b, i) => {
             const has = owned.includes(b.id);
@@ -82,7 +85,7 @@ export default function BadgesScreen() {
                 key={b.id}
                 style={[styles.badge, i < BADGES.length - 1 && styles.line]}
                 accessible
-                accessibilityLabel={`${b.name}: ${has ? 'kazanıldı' : `kilitli. ${b.hint}${progress ? `, ${progress}` : ''}`}`}>
+                accessibilityLabel={`${b.name}: ${has ? 'earned' : `locked. ${b.hint}${progress ? `, ${progress}` : ''}`}`}>
                 <View style={[styles.badgeIcon, { backgroundColor: has ? C.yellow : C.track }]}>
                   <Glyph name={has ? 'check' : 'lock'} size={16} color={has ? C.ink : C.mute} strokeWidth={has ? 3 : 2.4} />
                 </View>

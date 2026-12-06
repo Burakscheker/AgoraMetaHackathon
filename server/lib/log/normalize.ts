@@ -2,15 +2,15 @@ import { z } from "zod";
 
 /** What the text model returns from a free-text daily note. null means the note does not say. */
 export const LogModelSchema = z.object({
-  bedtime: z.string().nullable().describe('Dün gece yatış saati, 24 saatlik "HH:MM"; yazmıyorsa null'),
-  wakeTime: z.string().nullable().describe('Kalkış saati, 24 saatlik "HH:MM"; yazmıyorsa null'),
-  sleepHours: z.number().nullable().describe("Kullanıcının doğrudan söylediği uyku süresi, saat; yazmıyorsa null"),
-  steps: z.number().nullable().describe("Adım sayısı; yazmıyorsa null"),
-  exerciseMinutes: z.number().nullable().describe("Egzersiz süresi, dakika; yazmıyorsa null"),
-  waterMl: z.number().nullable().describe("İçilen su, ml; yazmıyorsa null"),
-  cigarettes: z.number().nullable().describe("Bugün içilen sigara; içmediyse 0, yazmıyorsa null"),
-  hookahSessions: z.number().nullable().describe("Bugünkü nargile; içmediyse 0, yazmıyorsa null"),
-  alcoholDrinks: z.number().nullable().describe("Bugünkü standart içki sayısı; içmediyse 0, yazmıyorsa null"),
+  bedtime: z.string().nullable().describe('Bedtime last night, 24-hour "HH:MM"; null if the note does not say'),
+  wakeTime: z.string().nullable().describe('Wake-up time, 24-hour "HH:MM"; null if the note does not say'),
+  sleepHours: z.number().nullable().describe("Sleep length the user states directly, in hours; null if the note does not say"),
+  steps: z.number().nullable().describe("Step count; null if the note does not say"),
+  exerciseMinutes: z.number().nullable().describe("Exercise time, in minutes; null if the note does not say"),
+  waterMl: z.number().nullable().describe("Water drunk, in ml; null if the note does not say"),
+  cigarettes: z.number().nullable().describe("Cigarettes smoked today; 0 if none, null if the note does not say"),
+  hookahSessions: z.number().nullable().describe("Hookah sessions today; 0 if none, null if the note does not say"),
+  alcoholDrinks: z.number().nullable().describe("Standard drinks today; 0 if none, null if the note does not say"),
 });
 export type LogModelOutput = z.infer<typeof LogModelSchema>;
 
@@ -39,24 +39,24 @@ type Field = "sleepHours" | "steps" | "exerciseMinutes" | "waterMl" | "cigarette
 
 /** Plausible range and rounding step per field. Anything outside is asked again, not stored. */
 const LIMITS: Record<Field, { max: number; step: number; label: string }> = {
-  sleepHours: { max: 16, step: 0.01, label: "Uyku süresi" },
-  steps: { max: 60_000, step: 1, label: "Adım sayısı" },
-  exerciseMinutes: { max: 600, step: 1, label: "Egzersiz süresi" },
-  waterMl: { max: 8000, step: 1, label: "Su miktarı" },
-  cigarettes: { max: 80, step: 1, label: "Sigara sayısı" },
-  hookahSessions: { max: 10, step: 1, label: "Nargile sayısı" },
-  alcoholDrinks: { max: 30, step: 0.5, label: "İçki sayısı" },
+  sleepHours: { max: 16, step: 0.01, label: "sleep length" },
+  steps: { max: 60_000, step: 1, label: "step count" },
+  exerciseMinutes: { max: 600, step: 1, label: "exercise time" },
+  waterMl: { max: 8000, step: 1, label: "water amount" },
+  cigarettes: { max: 80, step: 1, label: "cigarette count" },
+  hookahSessions: { max: 10, step: 1, label: "hookah count" },
+  alcoholDrinks: { max: 30, step: 0.5, label: "drink count" },
 };
 
 const QUESTIONS = {
-  sleep: "Dün gece kaçta yattın, kaçta kalktın?",
-  activity: "Bugün kaç adım attın ya da kaç dakika egzersiz yaptın?",
-  water: "Bugün ne kadar su içtin?",
-  tobacco: "Bugün kaç sigara içtin?",
-  alcohol: "Bugün alkol aldın mı?",
+  sleep: "What time did you go to bed last night, and when did you get up?",
+  activity: "How many steps did you take today, or how many minutes did you exercise?",
+  water: "How much water did you drink today?",
+  tobacco: "How many cigarettes did you smoke today?",
+  alcohol: "Did you drink any alcohol today?",
 };
 
-const formatValue = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+const formatValue = (n: number) => (Math.round(n * 100) / 100).toLocaleString("en-US");
 
 /** "HH:MM" (or "HH.MM") to hours and minutes; null when it is not a clock time. */
 export function parseClock(s: string | null): { h: number; m: number } | null {
@@ -113,7 +113,7 @@ export function normalizeLog(raw: LogModelOutput, opts: { tracksTobacco: boolean
   const askAgain = (field: Field) => {
     const value = rejected.get(field);
     if (value === undefined) return false;
-    questions.push(`${LIMITS[field].label} için anladığım değer (${formatValue(value)}) olağan aralığın dışında. Doğru değeri yazar mısın?`);
+    questions.push(`The ${LIMITS[field].label} I read (${formatValue(value)}) is outside the usual range. Could you write the right value?`);
     return true;
   };
 

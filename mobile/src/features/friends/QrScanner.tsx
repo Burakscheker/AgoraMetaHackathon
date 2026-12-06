@@ -8,8 +8,8 @@ import { Button } from '@/ui/components';
 import { C, typo } from '@/ui/theme';
 
 /**
- * The dark QR viewfinder of "Gruba katıl". The camera runs only while the screen is in front and
- * permission is given; nothing is asked until "Kamerayı aç" is pressed. `paused` stops reading.
+ * The dark QR viewfinder of "Join a group". The camera runs only while the screen is in front and
+ * permission is given; nothing is asked until "Turn on camera" is pressed. `paused` stops reading.
  */
 export function QrScanner({ onScan, paused }: { onScan: (data: string) => void; paused: boolean }) {
   const [permission, requestPermission] = useCameraPermissions();
@@ -32,7 +32,7 @@ export function QrScanner({ onScan, paused }: { onScan: (data: string) => void; 
       style={styles.box}
       accessible={live}
       accessibilityRole={live ? 'image' : undefined}
-      accessibilityLabel={live ? 'QR kod tarayıcı. QR kodu çerçeveye getir.' : undefined}>
+      accessibilityLabel={live ? 'QR code scanner. Fit the QR code in the frame.' : undefined}>
       {live ? (
         <CameraView
           style={StyleSheet.absoluteFill}
@@ -51,20 +51,20 @@ export function QrScanner({ onScan, paused }: { onScan: (data: string) => void; 
       {permission && !permission.granted ? (
         <View style={styles.center}>
           {permission.canAskAgain ? (
-            <Button label="Kamerayı aç" variant="outline" size="md" icon="camera" loading={asking} onPress={ask} />
+            <Button label="Turn on camera" variant="outline" size="md" icon="camera" loading={asking} onPress={ask} />
           ) : (
             <>
               <Text style={styles.note}>
                 {Platform.OS === 'web'
-                  ? 'Kamera izni kapalı. Tarayıcının site ayarlarından açabilirsin.'
-                  : 'Kamera izni kapalı. Telefonun ayarlarından açabilirsin.'}
+                  ? "Camera access is off. You can turn it on in your browser's site settings."
+                  : "Camera access is off. You can turn it on in your phone's settings."}
               </Text>
-              {Platform.OS !== 'web' ? <Button label="Ayarları aç" variant="outline" size="md" onPress={() => void Linking.openSettings()} /> : null}
+              {Platform.OS !== 'web' ? <Button label="Open settings" variant="outline" size="md" onPress={() => void Linking.openSettings()} /> : null}
             </>
           )}
         </View>
       ) : null}
-      <Text style={styles.caption}>{blocked ? 'QR kodu okutmak için kamera izni gerekir' : 'QR kodu çerçeveye getir'}</Text>
+      <Text style={styles.caption}>{blocked ? 'Camera access is needed to scan a QR code' : 'Fit the QR code in the frame'}</Text>
     </View>
   );
 }

@@ -19,7 +19,7 @@ export const watchFriendIds =
     onSnapshot(friendsCol(uid), (s) => onData(s.docs.map((d) => d.id)), onError);
 
 export async function addFriend(uid: string, friendUid: string): Promise<void> {
-  if (uid === friendUid) throw new Error('Kendini arkadaş olarak ekleyemezsin.');
+  if (uid === friendUid) throw new Error("You can't add yourself as a friend.");
   await setDoc(doc(friendsCol(uid), friendUid), { addedAt: serverTimestamp() });
 }
 
@@ -64,7 +64,7 @@ export async function getProfile(uid: string): Promise<WithId<UserProfile> | nul
 export async function searchPeople(text: string, max = 10): Promise<WithId<UserProfile>[]> {
   const q = text.trim().replace(/^@/, '');
   if (!q) return [];
-  const variants = [...new Set([q, q.charAt(0).toLocaleUpperCase('tr') + q.slice(1)])];
+  const variants = [...new Set([q, q.charAt(0).toUpperCase() + q.slice(1)])];
   const snaps = await Promise.all(
     variants.map((v) => getDocs(query(collection(db, 'users'), where('displayName', '>=', v), where('displayName', '<=', v + '\uf8ff'), limit(max)))),
   );

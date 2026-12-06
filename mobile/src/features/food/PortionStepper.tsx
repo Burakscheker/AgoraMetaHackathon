@@ -15,7 +15,7 @@ export function PortionStepper({
   onDec,
   onInc,
 }: {
-  /** The food, for screen readers: "Mercimek çorbası azalt". */
+  /** The food, for screen readers: "Less lentil soup". */
   name: string;
   label: string;
   removes: boolean;
@@ -28,7 +28,7 @@ export function PortionStepper({
       <Pressable
         onPress={onDec}
         accessibilityRole="button"
-        accessibilityLabel={removes ? `${name} kaldır` : `${name} azalt`}
+        accessibilityLabel={removes ? `Remove ${name}` : `Less ${name}`}
         style={({ pressed }) => [styles.button, pressed && { opacity: 0.4 }]}>
         <Glyph name={removes ? 'trash' : 'minus'} size={18} />
       </Pressable>
@@ -39,7 +39,7 @@ export function PortionStepper({
         onPress={onInc}
         disabled={incDisabled}
         accessibilityRole="button"
-        accessibilityLabel={`${name} artır`}
+        accessibilityLabel={`More ${name}`}
         accessibilityState={{ disabled: incDisabled }}
         style={({ pressed }) => [styles.button, (pressed || incDisabled) && { opacity: 0.4 }]}>
         <Glyph name="plus" size={18} />

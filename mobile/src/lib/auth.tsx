@@ -44,7 +44,7 @@ export const useAuth = () => useContext(AuthContext);
 export function useSignedIn() {
   const { user, profile } = useContext(AuthContext);
   if (!user) throw new Error('useSignedIn() used outside the signed-in area.');
-  const name = profile?.displayName ?? user.displayName ?? 'Sen';
+  const name = profile?.displayName ?? user.displayName ?? 'You';
   return {
     uid: user.uid,
     profile,

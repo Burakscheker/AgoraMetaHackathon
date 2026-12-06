@@ -11,8 +11,8 @@ export type ChatIntent = (typeof CHAT_INTENTS)[number];
 
 export const ChatModelSchema = z.object({
   intent: z.enum(CHAT_INTENTS),
-  mentionsManual: z.boolean().describe("intent food iken mesaj uyku, su, adım, sigara ya da alkol de bildiriyorsa true"),
-  reply: z.string().nullable().describe("Yalnızca intent chat ise en fazla iki kısa cümle; diğerlerinde null"),
+  mentionsManual: z.boolean().describe("true when intent is food and the message also reports sleep, water, steps, cigarettes or alcohol"),
+  reply: z.string().nullable().describe("Only when intent is chat: at most two short sentences in English; null otherwise"),
 });
 export type ChatModelOutput = z.infer<typeof ChatModelSchema>;
 

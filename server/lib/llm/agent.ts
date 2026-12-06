@@ -91,7 +91,7 @@ export async function runAgent<T>(opts: {
   for (let step = 0; step < (opts.maxSteps ?? 5); step++) {
     const left = opts.deadline - Date.now();
     if (left < 2000) {
-      trace.push("süre doldu");
+      trace.push("out of time");
       break;
     }
     // The model that answered last goes first; the others stay behind it for a rate limit.
@@ -103,7 +103,7 @@ export async function runAgent<T>(opts: {
 
     if (turn.toolCalls.length === 0) {
       // Answered in prose: once, ask for the finish tool instead.
-      messages.push({ role: "assistant", content: turn.content }, { role: "user", content: `Sonucu ${opts.finish.name} aracıyla gönder.` });
+      messages.push({ role: "assistant", content: turn.content }, { role: "user", content: `Send the result with the ${opts.finish.name} tool.` });
       continue;
     }
 
@@ -115,15 +115,15 @@ export async function runAgent<T>(opts: {
       if (name === opts.finish.name) {
         const answer = args ? opts.finish.parse(args) : null;
         if (answer !== null) return { answer, model, trace, tokens };
-        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: "Biçim şemaya uymuyor; düzeltip yeniden gönder." }) });
+        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: "The arguments do not match the schema; fix them and send again." }) });
         continue;
       }
       const tool = opts.tools.find((t) => t.name === name);
       let result: unknown;
       try {
-        result = !tool ? { error: `Böyle bir araç yok: ${name}` } : !args ? { error: "Argümanlar JSON değil." } : await tool.run(args);
+        result = !tool ? { error: `No such tool: ${name}` } : !args ? { error: "The arguments are not JSON." } : await tool.run(args);
       } catch (err) {
-        result = { error: err instanceof Error ? err.message : "Araç çalışmadı." };
+        result = { error: err instanceof Error ? err.message : "The tool failed." };
       }
       messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result).slice(0, MAX_RESULT_CHARS) });
     }

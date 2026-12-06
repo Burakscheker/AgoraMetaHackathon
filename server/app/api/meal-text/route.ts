@@ -11,7 +11,7 @@ const Body = z.object({
 });
 
 /**
- * Typed meal ("öğlen tavuk dürüm ve ayran") → foods and portions, valued from the food table exactly
+ * Typed meal ("chicken wrap and ayran for lunch") → foods and portions, valued from the food table exactly
  * like the photo estimate; foods the table lacks are looked up by the calorie agent (lib/foods/agent.ts).
  * Identifiers are removed before the text goes to the model; nothing is stored.
  */
@@ -24,7 +24,7 @@ export const POST = route(
       maxTokens: 700,
       messages: [
         { role: "system", content: MEAL_TEXT_SYSTEM_PROMPT },
-        { role: "user", content: `Öğün:\n"""\n${redact(text).replace(/"""/g, '"')}\n"""` },
+        { role: "user", content: `Meal:\n"""\n${redact(text).replace(/"""/g, '"')}\n"""` },
       ],
     });
     return Response.json(buildMealEstimate(data, model, "text", await researchUnknownFoods(data)));

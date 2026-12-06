@@ -24,16 +24,16 @@ import { busy, current, ensure, findMessage, patchConfirm, patchFollowUp, post, 
  * before anything is saved, and sleep, water and the like are entered by hand on the daily log.
  */
 
-export const LOG_PROMPT = 'Ne yedin, ne içtin? Yaz, kaydedeyim. Örneğin: öğlen mercimek çorbası, 2 dilim ekmek ve bir ayran.';
-const NOT_UNDERSTOOD = 'Bunu anlayamadım. Ne yediğini yazabilir ya da skorunla ilgili bir şey sorabilirsin.';
-const NO_FOOD = 'Bu mesajda kaydedecek bir yiyecek bulamadım. Ne yediğini yazarsan (ör. 2 dilim ekmek, bir ayran) karta eklerim.';
-const OFF_TOPIC = 'Bu konuda yardımcı olamıyorum. Ben yediklerini kaydetmek, günlük kayıtların ve sağlık skorun için buradayım.';
-const MEDICAL = 'İlaç, doz ve teşhis konusunda yardımcı olamam; bunun için doktoruna danış. Alışkanlıklarınla ilgili her şeyi sorabilirsin.';
-const MANUAL_HINT = 'Uyku, su, adım, sigara ve alkolü Günlük kayıt ekranından elle giriyoruz; birkaç dokunuş sürer.';
-const MANUAL_ALSO = 'Yemekleri karta ekledim. Uyku, su ve diğerlerini Günlük kayıt ekranından girebilirsin.';
-const EXERCISE_HINT = 'Egzersizi Workout sekmesinden ekleyebilirsin; türüne ve süresine göre kalorisi de hesaplanır.';
-const SETUP_FIRST = 'Önce başlangıç sorularını cevaplayalım: skorun ve günlük hedeflerin onlardan hesaplanıyor.';
-const NOT_CONNECTED = 'Sunucu bağlı değil, bu yüzden skorun hesaplanamıyor. mobile/.env içine EXPO_PUBLIC_AI_URL ekleyip uygulamayı yeniden başlat.';
+export const LOG_PROMPT = 'What did you eat and drink? Write it and I’ll log it. For example: lentil soup for lunch, 2 slices of bread and a glass of ayran.';
+const NOT_UNDERSTOOD = 'I didn’t understand that. You can write what you ate or ask something about your score.';
+const NO_FOOD = 'I couldn’t find any food to log in that message. Write what you ate (e.g. 2 slices of bread, a glass of ayran) and I’ll put it on a card.';
+const OFF_TOPIC = 'I can’t help with that. I’m here for logging what you eat, your daily log and your health score.';
+const MEDICAL = 'I can’t help with medication, doses or diagnoses; please ask your doctor. You can ask me anything about your habits.';
+const MANUAL_HINT = 'Sleep, water, steps, tobacco and alcohol are entered by hand on the Daily log screen; it takes a few taps.';
+const MANUAL_ALSO = 'I put the food on the card. You can enter sleep, water and the rest on the Daily log screen.';
+const EXERCISE_HINT = 'You can add exercise from the Workout tab; its calories are worked out from the type and duration.';
+const SETUP_FIRST = 'Let’s answer the starting questions first: your score and daily targets are calculated from them.';
+const NOT_CONNECTED = 'The server is not connected, so your score cannot be calculated. Add EXPO_PUBLIC_AI_URL to mobile/.env and restart the app.';
 const FOLLOW_UP_KEY = 'agora.followup.asked';
 
 /** What the chat screen knows live: the profile, the closed days and today's log. */
@@ -98,13 +98,20 @@ export function loadSetup(uid: string): void {
   );
 }
 
+// English first; the Turkish phrasings of the quick prompts still match.
+const CLOSE = /\b(close|end|wrap up|finish) (the |my )?(day|today)\b|günü kapat/;
+const WHY = /\bwhy\b|how come|neden|niye/;
+const WHY_ABOUT = /\b(drop|dropped|drops|fall|fell|falling|down|lower|decrease|decreased|score)\b|düş|skor/;
+const SUMMARY = /\bsummar|\bsum up\b|\brecap\b|\boverview\b|how was my week|özet/;
+const NEXT = /what (should|can|could) i do|what would help|help (me )?(the )?most|what to do today|best (next )?(step|thing)|ne yapsam|işe yarar|ne yapmalı/;
+
 /** What a message asks for: a question about the score, closing the day, or a note to log. */
 export function intentOf(text: string): 'why' | 'summary' | 'next' | 'close' | 'note' {
-  const t = text.toLocaleLowerCase('tr');
-  if (t.includes('günü kapat')) return 'close';
-  if (t.includes('neden') && (t.includes('düş') || t.includes('skor'))) return 'why';
-  if (t.includes('özet')) return 'summary';
-  if (t.includes('ne yapsam') || t.includes('işe yarar') || t.includes('ne yapmalı')) return 'next';
+  const t = text.toLowerCase().replace(/[’`]/g, "'");
+  if (CLOSE.test(t)) return 'close';
+  if (WHY.test(t) && WHY_ABOUT.test(t)) return 'why';
+  if (SUMMARY.test(t)) return 'summary';
+  if (NEXT.test(t)) return 'next';
   return 'note';
 }
 
@@ -115,7 +122,7 @@ function scoreMove(a: number, b: number): string {
   return `${n1(a)} → ${n1(b)} (${signed(b - a, 1)})`;
 }
 
-const badgeLines = (names: string[]) => names.map((name) => `Yeni rozet: ${name}.`);
+const badgeLines = (names: string[]) => names.map((name) => `New badge: ${name}.`);
 
 function postSetupFirst(uid: string) {
   const { messages } = current();
@@ -142,7 +149,7 @@ export async function open(uid: string, params: { q?: string; intent?: string })
       return;
     }
     if (s.messages.length === 0) {
-      say(uid, `Merhaba ${firstName(ctx.profile.displayName)}. Skorunla ilgili bir şey sorabilir ya da bugün ne yediğini, içtiğini yazabilirsin.`);
+      say(uid, `Hi ${firstName(ctx.profile.displayName)}. You can ask me about your score or write what you ate and drank today.`);
     }
   } finally {
     if (!quiet) busy(uid, -1);
@@ -165,11 +172,11 @@ export async function send(uid: string, raw: string): Promise<void> {
   } finally {
     busy(uid, -1);
   }
-  // A follow-up question would crowd an open confirmation card; it comes after Ekle instead.
+  // A follow-up question would crowd an open confirmation card; it comes after Add instead.
   if (!awaitsDecision) await askFollowUp(uid);
 }
 
-/** Answers one message; true when it left a confirmation card waiting for Ekle or Düzelt. */
+/** Answers one message; true when it left a confirmation card waiting for Add or Edit. */
 async function reply(uid: string, ctx: Live, text: string): Promise<boolean> {
   const { setup } = current();
   if (setup === null) {
@@ -212,7 +219,7 @@ async function readMessage(uid: string, ctx: Live, setup: HealthSetupDoc | null,
       return false;
     case 'score': {
       const score = ctx.profile.healthScore;
-      say(uid, [score === undefined ? null : `Skorun şu an ${n0(score)} / 1000.`, bestNextStep(ctx.days, setup, ctx.todayLog)].filter(Boolean).join(' '));
+      say(uid, [score === undefined ? null : `Your score is ${n0(score)} / 1000 right now.`, bestNextStep(ctx.days, setup, ctx.todayLog)].filter(Boolean).join(' '));
       return false;
     }
     case 'manual':
@@ -226,7 +233,7 @@ async function readMessage(uid: string, ctx: Live, setup: HealthSetupDoc | null,
   }
 }
 
-/** A meal note: the server reads the foods; they are saved only after Ekle. */
+/** A meal note: the server reads the foods; they are saved only after Add. */
 async function readMeal(uid: string, text: string, mentionsManual: boolean): Promise<boolean> {
   let meal;
   try {
@@ -236,8 +243,8 @@ async function readMeal(uid: string, text: string, mentionsManual: boolean): Pro
     return false;
   }
   if (meal.items.length === 0) {
-    // "Listede bulunamadı: …" says more than a plain "not understood".
-    say(uid, meal.note && meal.note.includes('bulunamadı:') ? meal.note : NO_FOOD);
+    // "Not found in the list: …" says more than a plain "not understood" (older servers wrote it in Turkish).
+    say(uid, meal.note && /not found in the list:|bulunamadı:/i.test(meal.note) ? meal.note : NO_FOOD);
     return false;
   }
   post(uid, { kind: 'confirm', note: text, entry: {}, meal, state: 'open' });
@@ -245,12 +252,12 @@ async function readMeal(uid: string, text: string, mentionsManual: boolean): Pro
   return true;
 }
 
-/** Ekle: adds the entry to today's log and saves the meal. Steps already done are not repeated on a retry. */
+/** Add: adds the entry to today's log and saves the meal. Steps already done are not repeated on a retry. */
 export async function add(uid: string, id: string): Promise<void> {
   const card = findMessage(id);
   if (card?.kind !== 'confirm' || card.state !== 'open') return;
   patchConfirm(uid, id, { state: 'adding' });
-  post(uid, { kind: 'user', text: 'Ekle' });
+  post(uid, { kind: 'user', text: 'Add' });
   busy(uid, 1);
   try {
     const ctx = await ready(uid);
@@ -278,14 +285,14 @@ export async function add(uid: string, id: string): Promise<void> {
       badges = await recordActivity(uid, { type: 'meal_logged' }, ctx.profile.badges ?? []).catch(() => []);
     }
     // The offline estimate is a fixed sample, not the person's meal: the reply says so.
-    const mealLine = meal ? `${meal.model === 'mock' ? 'Örnek öğün' : 'Öğün'} kaydedildi: ${n0(meal.totalKcal)} kcal.` : null;
+    const mealLine = meal ? `${meal.model === 'mock' ? 'Sample meal' : 'Meal'} saved: ${n0(meal.totalKcal)} kcal.` : null;
     let lines: (string | null)[];
     if (!closed) lines = [afterAdd(card.entry, total ?? ctx.todayLog, current().setup ?? null), mealLine];
-    else if (hasEntry) lines = [mealLine, 'Bugünün skoru zaten kapandı; su, adım ve diğerleri yarından itibaren sayılır.'];
-    else lines = [mealLine, 'Bugünün skoru zaten kapandığı için bu öğün skora sayılmaz.'];
-    patchConfirm(uid, id, { state: 'added', outcome: !closed ? 'Eklendi' : meal ? 'Öğün eklendi' : 'Eklenmedi' });
+    else if (hasEntry) lines = [mealLine, 'Today’s score is already closed; water, steps and the rest count from tomorrow.'];
+    else lines = [mealLine, 'Today’s score is already closed, so this meal won’t count toward it.'];
+    patchConfirm(uid, id, { state: 'added', outcome: !closed ? 'Added' : meal ? 'Meal added' : 'Not added' });
     say(uid, [...lines.filter((l) => l !== null), ...badgeLines(badges)].join(' '));
-    if (!closed && card.questions?.length) say(uid, ['Günü kapatmadan önce bunları da yazabilirsin:', ...card.questions].join('\n'));
+    if (!closed && card.questions?.length) say(uid, ['Before you close the day, you can also tell me:', ...card.questions].join('\n'));
   } catch (e) {
     patchConfirm(uid, id, { state: 'open' });
     say(uid, friendlyError(e));
@@ -295,11 +302,11 @@ export async function add(uid: string, id: string): Promise<void> {
   await askFollowUp(uid);
 }
 
-/** Düzelt: the card is set aside and its note goes back to the input. Returns the note, or null. */
+/** Edit: the card is set aside and its note goes back to the input. Returns the note, or null. */
 export function fix(uid: string, id: string): string | null {
   const card = findMessage(id);
   if (card?.kind !== 'confirm' || card.state !== 'open') return null;
-  patchConfirm(uid, id, { state: 'dismissed', outcome: 'Eklenmedi' });
+  patchConfirm(uid, id, { state: 'dismissed', outcome: 'Not added' });
   return card.note;
 }
 
@@ -321,8 +328,8 @@ async function closeToday(uid: string, ctx: Live): Promise<void> {
     update(uid, () => ({ closedToday: true }));
     const badges = await recordActivity(uid, { type: 'checkin_done', meta: { streak: day.streak ?? 0 } }, ctx.profile.badges ?? []).catch(() => []);
     const move =
-      Math.abs(day.scoreAfter - day.scoreBefore) < 0.05 ? `Skorun ${n0(day.scoreAfter)}, değişmedi.` : `Skorun ${scoreMove(day.scoreBefore, day.scoreAfter)}.`;
-    const text = [`Gün kapandı. Bugünün puanı ${n0(day.dayScore)}.`, move, ...badgeLines(badges)].join(' ');
+      Math.abs(day.scoreAfter - day.scoreBefore) < 0.05 ? `Your score is ${n0(day.scoreAfter)}, unchanged.` : `Your score: ${scoreMove(day.scoreBefore, day.scoreAfter)}.`;
+    const text = [`Day closed. Today’s points: ${n0(day.dayScore)}.`, move, ...badgeLines(badges)].join(' ');
     post(uid, { kind: 'closed', text, items: day.items });
   } catch (e) {
     say(uid, friendlyError(e));
@@ -360,7 +367,7 @@ export async function choose(uid: string, id: string, option: number): Promise<v
     const res = await answerFollowUp(uid, setup, score, question.key, option);
     update(uid, () => ({ setup: res.setup }));
     patchFollowUp(uid, id, { state: 'answered' });
-    say(uid, Math.abs(res.score - score) < 0.05 ? 'Teşekkürler, skorun değişmedi.' : `Teşekkürler. Skorun güncellendi: ${scoreMove(score, res.score)}.`);
+    say(uid, Math.abs(res.score - score) < 0.05 ? 'Thanks, your score is unchanged.' : `Thanks. Your score was updated: ${scoreMove(score, res.score)}.`);
   } catch (e) {
     patchFollowUp(uid, id, { state: 'open', chosen: undefined });
     say(uid, friendlyError(e));

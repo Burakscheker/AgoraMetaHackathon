@@ -8,47 +8,79 @@ import type { EstimatedItem } from './ai';
  * portion (the offline sample, hand-added foods) keep their values.
  */
 
-/** Unit ids from server/lib/foods/data.ts → Turkish. */
-export const UNIT_LABELS: Record<string, string> = {
-  porsiyon: 'porsiyon',
-  kase: 'kase',
-  adet: 'adet',
-  dilim: 'dilim',
-  bardak: 'bardak',
-  kutu: 'kutu',
-  sise: 'şişe',
-  fincan: 'fincan',
-  paket: 'paket',
-  yemek_kasigi: 'yemek kaşığı',
-  tatli_kasigi: 'tatlı kaşığı',
-  avuc: 'avuç',
-  gram: 'g',
+/**
+ * Unit ids from server/lib/foods/data.ts → English, singular and plural. The older Turkish ids and
+ * their English counterparts both map here, so meals saved before and after the switch read the same.
+ */
+const UNITS: Record<string, readonly [string, string]> = {
+  porsiyon: ['portion', 'portions'],
+  portion: ['portion', 'portions'],
+  kase: ['bowl', 'bowls'],
+  bowl: ['bowl', 'bowls'],
+  adet: ['piece', 'pieces'],
+  piece: ['piece', 'pieces'],
+  dilim: ['slice', 'slices'],
+  slice: ['slice', 'slices'],
+  bardak: ['glass', 'glasses'],
+  glass: ['glass', 'glasses'],
+  kutu: ['can', 'cans'],
+  can: ['can', 'cans'],
+  sise: ['bottle', 'bottles'],
+  bottle: ['bottle', 'bottles'],
+  fincan: ['cup', 'cups'],
+  cup: ['cup', 'cups'],
+  paket: ['pack', 'packs'],
+  pack: ['pack', 'packs'],
+  yemek_kasigi: ['tbsp', 'tbsp'],
+  tbsp: ['tbsp', 'tbsp'],
+  tatli_kasigi: ['tsp', 'tsp'],
+  tsp: ['tsp', 'tsp'],
+  avuc: ['handful', 'handfuls'],
+  handful: ['handful', 'handfuls'],
+  gram: ['g', 'g'],
+  g: ['g', 'g'],
 };
+
+/** A unit id as shown for `amount`: "bowl", "slices", "g". Unknown ids show as they are. */
+export function unitLabel(unit: string, amount = 1): string {
+  const u = UNITS[unit];
+  return u ? (amount > 1 ? u[1] : u[0]) : unit;
+}
 
 const NUTRIENT_KEYS = ['kcal', 'protein', 'carbs', 'freeSugar', 'fat', 'satFat', 'fiber', 'salt', 'fruitVegPortions'] as const;
 
 /** True when the item can be rescaled. */
 export const hasPortion = (i: EstimatedItem) => typeof i.amount === 'number' && i.amount > 0 && typeof i.unit === 'string';
 
-/** "Mercimek çorbası, 1 kase" → "Mercimek çorbası" (the portion is shown by the stepper). */
+const isGrams = (unit: unknown) => unit === 'gram' || unit === 'g';
+
+/** "Lentil soup, 1 bowl (250 g)" → "Lentil soup" (the portion is shown by the stepper). */
 export function foodName(i: EstimatedItem): string {
-  // The server names an item "<food>, <amount> <unit>"; the amount may have a decimal comma ("0,5 kase").
+  // The server names an item "<food>, <amount> <unit> (<grams> g)". Older saved names may have a decimal comma ("0,5 kase").
   return hasPortion(i) ? i.name.replace(/,\s*\d+(?:[.,]\d+)?\s*[^,]*$/, '') : i.name;
 }
 
-/** "1 kase", "0,5 porsiyon", "150 g". */
+/** "1 bowl", "0.5 portion", "2 slices", "150 g". */
 export function portionLabel(i: EstimatedItem): string {
   if (!hasPortion(i)) return '';
   const amount = i.amount as number;
-  const unit = UNIT_LABELS[i.unit as string] ?? (i.unit as string);
-  return unit === 'g' ? `${Math.round(amount)} g` : `${String(amount).replace('.', ',')} ${unit}`;
+  if (isGrams(i.unit)) return `${Math.round(amount)} g`;
+  return `${amount} ${unitLabel(i.unit as string, amount)}`;
+}
+
+/** The item's full name in the server's format: "Lentil soup, 1 bowl (250 g)"; grams are left out when the unit is grams. */
+export function portionName(base: string, i: EstimatedItem): string {
+  const label = portionLabel(i);
+  if (!label) return base;
+  const grams = !isGrams(i.unit) && typeof i.grams === 'number' ? ` (${Math.round(i.grams)} g)` : '';
+  return `${base}, ${label}${grams}`;
 }
 
 /** The next portion up or down: half units (min 0.5, max 10), or 25 g steps (min 25, max 1500). */
 export function stepAmount(i: EstimatedItem, dir: 1 | -1): number | null {
   if (!hasPortion(i)) return null;
   const amount = i.amount as number;
-  const grams = i.unit === 'gram';
+  const grams = isGrams(i.unit);
   const step = grams ? 25 : 0.5;
   const next = Math.round((amount + dir * step) / step) * step;
   const [lo, hi] = grams ? [25, 1500] : [0.5, 10];
@@ -67,8 +99,7 @@ export function scaleItem(i: EstimatedItem, amount: number): EstimatedItem {
     if (typeof v === 'number') out[k] = round(v * f, k);
   }
   if (typeof i.grams === 'number') out.grams = Math.round(i.grams * f);
-  const label = portionLabel(out);
-  if (label) out.name = `${foodName(i)}, ${label}`;
+  if (portionLabel(out)) out.name = portionName(foodName(i), out);
   return out;
 }
 

@@ -1,10 +1,11 @@
 /**
- * Removes direct identifiers from free text before it goes to a model: e-mail addresses, Turkish
- * ID numbers (checksum verified), phone numbers, IBANs and, when given, the person's own names.
+ * Removes direct identifiers from free text before it goes to a model: email addresses, Turkish
+ * national ID numbers (T.C. kimlik, checksum verified), phone numbers, IBANs and, when given, the
+ * person's own names.
  * Health content stays: that is what the model is asked to read.
  */
 
-/** T.C. kimlik numarası: 11 digits, not starting with 0, with two check digits. */
+/** Turkish national ID number (T.C. kimlik numarası): 11 digits, not starting with 0, with two check digits. */
 export function isValidTcKimlik(s: string): boolean {
   if (!/^[1-9]\d{10}$/.test(s)) return false;
   const d = [...s].map(Number);
@@ -37,28 +38,32 @@ const PHONE = /(?<![\d+])(?:\+?90[\s.-]?)?\(?0?[2-5]\d{2}\)?[\s.-]?\d{3}[\s.-]?\
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Matches a name as a whole word, ignoring case the Turkish way (I/ı, İ/i). */
+/** Turkish dotted and dotless i: names are often Turkish, so İsmail and ismail, Işıl and IŞIL match too. */
+const TURKISH_I: Record<string, string> = { i: "İ", İ: "i", ı: "I", I: "ı" };
+
+/** Matches a name as a whole word, ignoring case (including the Turkish I/ı, İ/i pairs). */
 function namePattern(name: string): RegExp | null {
   const n = name.trim();
   if (n.length < 2) return null;
   const parts = [...n].map((c) => {
     if (/\s/.test(c)) return "\\s+";
-    const lower = c.toLocaleLowerCase("tr");
-    const upper = c.toLocaleUpperCase("tr");
-    return lower === upper ? escapeRegex(c) : `[${escapeRegex(lower)}${escapeRegex(upper)}]`;
+    // "İ".toLowerCase() is two code points (i + combining dot); keep single characters only.
+    const variants = new Set([c, c.toLowerCase(), c.toUpperCase()].filter((v) => [...v].length === 1));
+    for (const v of [...variants]) if (TURKISH_I[v]) variants.add(TURKISH_I[v]);
+    return variants.size === 1 ? escapeRegex(c) : `[${[...variants].map(escapeRegex).join("")}]`;
   });
   return new RegExp(`(?<![\\p{L}\\p{N}])${parts.join("")}(?![\\p{L}\\p{N}])`, "gu");
 }
 
 export function redact(text: string, opts: { names?: string[] } = {}): string {
-  let out = text.replace(EMAIL, "[e-posta]");
+  let out = text.replace(EMAIL, "[email]");
   out = out.replace(IBAN_TR, (m) => (isValidIban(m) ? "[IBAN]" : m));
   out = out.replace(IBAN_OTHER, (m) => (isValidIban(m) ? "[IBAN]" : m));
-  out = out.replace(TC_KIMLIK, (m) => (isValidTcKimlik(m) ? "[TC kimlik]" : m));
-  out = out.replace(PHONE, "[telefon]");
+  out = out.replace(TC_KIMLIK, (m) => (isValidTcKimlik(m) ? "[national ID]" : m));
+  out = out.replace(PHONE, "[phone]");
   for (const name of opts.names ?? []) {
     const pattern = namePattern(name);
-    if (pattern) out = out.replace(pattern, "[isim]");
+    if (pattern) out = out.replace(pattern, "[name]");
   }
   return out;
 }
