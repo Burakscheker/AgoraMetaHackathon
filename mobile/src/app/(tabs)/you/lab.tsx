@@ -25,7 +25,7 @@ export default function LabScreen() {
         <H2>Your blood test</H2>
         <EmptyState
           title="No blood test yet"
-          body={`Upload your blood test as a PDF. Reading tests isn't connected yet, so for now you'll see a sample result. Once it is, a test will earn up to ${LAB_POINTS.max} points.`}
+          body={`Upload your blood test as a PDF. A reader agent finds your glucose, HbA1c and cholesterol values and a second agent checks each one against the report. A test can earn up to ${LAB_POINTS.max} points.`}
           action={<Button label="Upload PDF" variant="outline" size="md" icon="file" onPress={lab.upload} loading={lab.busy} accessibilityLabel="Upload blood test PDF" />}
         />
         {lab.error ? <Notice tone="error">{lab.error}</Notice> : null}
@@ -52,7 +52,7 @@ export default function LabScreen() {
         <View style={styles.totalRow}>
           <Text style={styles.total}>+{points.total}</Text>
           <Text style={[typo.body, { color: C.mute }]}>
-            / {points.max} points{result.sample ? ' (would earn)' : ''}
+            / {points.max} points (would earn)
           </Text>
         </View>
         <Text style={[typo.small, styles.tabular]}>
@@ -83,6 +83,19 @@ export default function LabScreen() {
           />
         ))}
       </ListCard>
+
+      {!result.sample ? (
+        <Notice tone="tip" title="Checked twice">
+          {`Read by the PDF reader agent and confirmed by the validation agent; every number was matched to your report.${result.rejected.length ? ' Values that could not be confirmed are listed below and not used.' : ''}`}
+        </Notice>
+      ) : null}
+      {result.rejected.length ? (
+        <ListCard>
+          {result.rejected.map((r, i) => (
+            <ListRow key={r.label} last={i === result.rejected.length - 1} title={`${r.label}: not used`} subtitle={r.reason} />
+          ))}
+        </ListCard>
+      ) : null}
 
       {result.tip ? (
         <Notice tone="tip" title={result.tip.title}>

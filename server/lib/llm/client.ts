@@ -28,8 +28,9 @@ export type ModelKind = "text" | "vision";
 const workingModel = new Map<string, string>();
 
 /** Read on every call so edits to .env.local apply without a restart. */
-export function resolveProvider(kind: ModelKind) {
-  const key = process.env.LLM_API_KEY || process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY || "";
+export function resolveProvider(kind: ModelKind, apiKey?: string) {
+  // An agent with its own key (apiKey) uses it; everything else shares the server's key.
+  const key = apiKey || process.env.LLM_API_KEY || process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY || "";
   const configured = process.env.LLM_PROVIDER;
   const name: ProviderName =
     configured && configured in PROVIDERS ? (configured as ProviderName) : key.startsWith("gsk_") ? "groq" : "openrouter";
@@ -92,6 +93,8 @@ export interface CompletionOptions {
   maxTokens?: number;
   responseFormat?: ResponseFormat;
   timeoutMs?: number;
+  /** A key for this call only (an agent with its own key); otherwise the server's key. */
+  apiKey?: string;
 }
 
 /**
@@ -100,7 +103,7 @@ export interface CompletionOptions {
  */
 export async function complete(opts: CompletionOptions): Promise<{ text: string; model: string }> {
   const kind = opts.kind ?? "text";
-  const provider = resolveProvider(kind);
+  const provider = resolveProvider(kind, opts.apiKey);
   const candidates = [provider.model, ...provider.models.filter((m) => m !== provider.model)];
   let lastError: unknown;
   /** The first rate limit: reported if no model answers, since it says to wait rather than that nothing works. */

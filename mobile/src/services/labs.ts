@@ -1,13 +1,16 @@
 import * as DocumentPicker from 'expo-document-picker';
 
 import { daysAgo } from '@/lib/dates';
-import { n1 } from '@/lib/format';
+import { n0, n1 } from '@/lib/format';
+
+import { apiPost, SERVER_URL } from './api';
 
 /**
  * Blood tests. The person uploads a lab report as a PDF; five values earn up to 50 points for 365
- * days (rules in server/lib/scoring/lab.ts). The server cannot read a PDF yet, so readLab() returns
- * a sample result marked `sample: true`, and nothing changes the score. A server endpoint that
- * extracts the five values plugs in at readLab().
+ * days (rules in server/lib/scoring/lab.ts). The server's /api/lab-read reads the PDF with a reader
+ * agent and checks every value with a second agent (validation2) and against the report text; only
+ * values that pass come back. Without a server, readLab() returns a sample marked `sample: true`.
+ * Reading a test does not change the score yet.
  */
 
 export type LabId = 'glucose_fasting' | 'hba1c' | 'ldl' | 'hdl' | 'triglycerides';
@@ -35,6 +38,8 @@ export interface LabResult {
   /** True while there is no reading service: the values are an example, not the person's. */
   sample: boolean;
   fileName: string | null;
+  /** Values the agents found but could not confirm, with the reason: not used. */
+  rejected: { label: string; reason: string }[];
 }
 
 export const LAB_STATUS_LABEL: Record<LabStatus, string> = { normal: 'Normal', borderline: 'Borderline', risk: 'Risk' };
@@ -85,6 +90,7 @@ function sampleLab(fileName: string | null): LabResult {
     },
     sample: true,
     fileName,
+    rejected: [],
   };
 }
 
@@ -102,12 +108,61 @@ export async function pickLabPdf(): Promise<PickedFile | null> {
   return { name: a.name, uri: a.uri, size: a.size ?? null };
 }
 
-/** Reads the report. For now: the sample result (see the note at the top). */
-export async function readLab(file: PickedFile | null): Promise<LabResult> {
-  return sampleLab(file?.name ?? null);
+/** The largest PDF sent to the server. */
+const MAX_PDF_BYTES = 5_000_000;
+
+interface LabReadResponse {
+  date: string | null;
+  fasting: 'yes' | 'no' | 'unknown';
+  values: { id: LabId; label: string; value: number; unit: 'mg/dL' | '%' }[];
+  rejected: { id: LabId; label: string; reason: string }[];
 }
 
-// The last result, for the result screen after navigation (not stored: it is a sample).
+/** The picked file as base64 (web: a blob: URL, native: a file:// URI; fetch reads both). */
+async function toBase64(uri: string): Promise<string> {
+  const blob = await (await fetch(uri)).blob();
+  if (blob.size > MAX_PDF_BYTES) throw new Error(`The PDF is larger than ${MAX_PDF_BYTES / 1_000_000} MB. Upload the report the lab sent.`);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+    reader.onerror = () => reject(new Error('Could not read the file.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function tipFor(values: LabValue[]): LabResult['tip'] {
+  const off = values.filter((v) => v.status !== 'normal');
+  if (off.length === 0) return values.length ? { title: 'All in range', body: 'Every value we could read is in the normal range. Keep it up.' } : null;
+  const names = off.map((v) => v.label).join(', ');
+  return { title: 'Worth a look', body: `${names} ${off.length === 1 ? 'is' : 'are'} outside the normal range. Talk to your doctor about it.` };
+}
+
+/** Reads the report: the server's reader and validation2 agents, or the sample without a server. */
+export async function readLab(file: PickedFile | null): Promise<LabResult> {
+  if (!SERVER_URL || !file) return sampleLab(file?.name ?? null);
+  const pdf = await toBase64(file.uri);
+  const res = await apiPost<LabReadResponse>('/lab-read', { pdf });
+  if (res.values.length === 0) {
+    const why = res.rejected.length ? ` ${res.rejected.map((r) => `${r.label}: ${r.reason}`).join(' ')}` : '';
+    throw new Error(`No glucose, HbA1c or cholesterol values could be read and checked in this PDF.${why}`);
+  }
+  const values = res.values.map((v) => value(v.id, v.label, v.value, v.unit === '%' ? `${n1(v.value)}%` : `${n0(v.value)} mg/dL`));
+  const fromValues = values.reduce((s, v) => s + v.points, 0);
+  return {
+    date: res.date ?? daysAgo(0),
+    fasting: res.fasting === 'yes',
+    validDays: LAB_POINTS.validDays,
+    values,
+    points: { upload: LAB_POINTS.upload, values: fromValues, improvement: 0, total: LAB_POINTS.upload + fromValues, max: LAB_POINTS.max },
+    firstTest: true,
+    tip: tipFor(values),
+    sample: false,
+    fileName: file.name,
+    rejected: res.rejected.map(({ label, reason }) => ({ label, reason })),
+  };
+}
+
+// The last result, for the result screen after navigation (not stored yet).
 let last: LabResult | null = null;
 export const setLastLab = (r: LabResult) => {
   last = r;

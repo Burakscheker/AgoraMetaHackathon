@@ -59,14 +59,16 @@ export async function completeStructured<T>(opts: {
   kind?: ModelKind;
   maxTokens?: number;
   timeoutMs?: number;
+  /** A key for this call only (see CompletionOptions.apiKey). */
+  apiKey?: string;
 }): Promise<{ data: T; model: string }> {
   const kind = opts.kind ?? "text";
-  const base = { kind, temperature: 0.1, maxTokens: opts.maxTokens ?? 800, timeoutMs: opts.timeoutMs ?? 45_000 };
+  const base = { kind, temperature: 0.1, maxTokens: opts.maxTokens ?? 800, timeoutMs: opts.timeoutMs ?? 45_000, apiKey: opts.apiKey };
   const strict: ResponseFormat = {
     type: "json_schema",
     json_schema: { name: opts.name, strict: true, schema: jsonSchemaOf(opts.schema) },
   };
-  const key = `${resolveProvider(kind).name}:${kind}`;
+  const key = `${resolveProvider(kind, opts.apiKey).name}:${kind}`;
 
   const ask = async (messages: LLMMessage[]) => {
     if (noJsonSchema.has(key)) return complete({ ...base, messages, responseFormat: { type: "json_object" } });
