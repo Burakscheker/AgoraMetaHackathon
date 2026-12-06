@@ -78,6 +78,8 @@ export async function runAgent<T>(opts: {
   maxSteps?: number;
   /** Epoch ms after which no new step starts. */
   deadline: number;
+  /** A key for this agent only (see completeWithTools); otherwise the server's key. */
+  apiKey?: string;
 }): Promise<AgentRun<T>> {
   const messages: LLMMessage[] = [
     { role: "system", content: opts.system },
@@ -96,7 +98,7 @@ export async function runAgent<T>(opts: {
     }
     // The model that answered last goes first; the others stay behind it for a rate limit.
     const order = model ? [model, ...(opts.models ?? []).filter((m) => m !== model)] : opts.models;
-    const turn = await takeStep({ messages, tools: specs, models: order, reasoningEffort: opts.reasoningEffort }, opts.deadline);
+    const turn = await takeStep({ messages, tools: specs, models: order, reasoningEffort: opts.reasoningEffort, apiKey: opts.apiKey }, opts.deadline);
     model = turn.model;
     tokens += turn.tokens;
     trace.push(...turn.executed);

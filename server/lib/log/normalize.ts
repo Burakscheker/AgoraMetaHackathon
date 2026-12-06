@@ -35,10 +35,10 @@ export interface LogParse {
   questions: string[];
 }
 
-type Field = "sleepHours" | "steps" | "exerciseMinutes" | "waterMl" | "cigarettes" | "hookahSessions" | "alcoholDrinks";
+export type Field = "sleepHours" | "steps" | "exerciseMinutes" | "waterMl" | "cigarettes" | "hookahSessions" | "alcoholDrinks";
 
 /** Plausible range and rounding step per field. Anything outside is asked again, not stored. */
-const LIMITS: Record<Field, { max: number; step: number; label: string }> = {
+export const LIMITS: Record<Field, { max: number; step: number; label: string }> = {
   sleepHours: { max: 16, step: 0.01, label: "sleep length" },
   steps: { max: 60_000, step: 1, label: "step count" },
   exerciseMinutes: { max: 600, step: 1, label: "exercise time" },

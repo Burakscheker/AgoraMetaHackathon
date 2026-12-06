@@ -6,6 +6,8 @@ import type { DocumentSnapshot, Timestamp } from 'firebase/firestore';
  *   users/{uid}                      UserProfile    public to signed-in users
  *   users/{uid}/nights/{yyyy-mm-dd}  NightDoc       private
  *   users/{uid}/meals/{auto}         MealDoc        private
+ *   users/{uid}/myFoods/{foodKey}    (data/myFoods.ts) private: foods and usual portions the person confirmed
+ *   users/{uid}/labs/{auto}          (data/labs.ts)  private: blood tests the person chose to save
  *   users/{uid}/events/{auto}        ActivityDoc    private, append-only (XP and badges)
  *   users/{uid}/settings/health      HealthSetupDoc private: the health-score survey and targets
  *   users/{uid}/days/{yyyy-mm-dd}    DayDoc         private: one closed day of the health score

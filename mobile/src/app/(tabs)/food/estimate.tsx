@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { saveMeal } from '@/data/meals';
+import { rememberMeal } from '@/data/myFoods';
 import { dishName } from '@/features/food/names';
 import { PortionStepper } from '@/features/food/PortionStepper';
 import { useSignedIn } from '@/lib/auth';
@@ -12,6 +13,7 @@ import { n0 } from '@/lib/format';
 import { estimateMealText } from '@/services/ai';
 import type { EstimatedItem } from '@/services/ai';
 import { hasPortion, portionLabel, portionName, scaleItem, stepAmount, totalsOf } from '@/services/portions';
+import { looked, mealNote, needsLook, savedItem, sourceLabel } from '@/services/review';
 import { recordActivity } from '@/services/scoring';
 import { clearDraft, currentDraft, useLatestDraft } from '@/state/mealDraft';
 import type { MealDraft } from '@/state/mealDraft';
@@ -103,7 +105,8 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
         // Below the smallest portion the food goes away; above the largest nothing changes.
         if (amount === null) return dir === -1 ? [] : [l];
         // Always scaled from the first estimate, so stepping down and back up does not drift.
-        const scaled = scaleItem(l.estimated, amount);
+        // A portion set by hand has been looked at: the line's mark and question go.
+        const scaled = looked(scaleItem(l.estimated, amount));
         return [{ ...l, item: { ...scaled, name: portionName(l.base, scaled) } }];
       }),
     );
@@ -141,7 +144,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
       await saveMeal(uid, {
         // The thumbnail, not the full photo: Food and You read a month of meals at once.
         photo: photo?.thumb ?? null,
-        items,
+        items: items.map(savedItem),
         totalKcal: total,
         source: sample ? 'mock' : 'ai',
         model: estimate.model,
@@ -153,6 +156,8 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
       saveLock.current = false;
       return;
     }
+    // Foods found outside the table and corrected portions are remembered for next time; not awaited, the meal is saved.
+    if (!sample) void rememberMeal(uid, lines);
     let badges: string[] = [];
     try {
       badges = await recordActivity(uid, { type: 'meal_logged', meta: { kcal: total } }, profile?.badges ?? []);
@@ -310,15 +315,26 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
   );
 }
 
-/** A food with its kcal and, when it has a portion, the − portion + stepper. */
+/**
+ * A food with its kcal and, when it has a portion, the − portion + stepper. Values that are not the
+ * food table's say where they are from, and a line the server's checks marked carries "Check this"
+ * and the reason or question under it.
+ */
 function FoodLine({ line, last, onStep }: { line: Line; last: boolean; onStep: (key: string, dir: 1 | -1) => void }) {
   const portion = hasPortion(line.item);
+  const from = sourceLabel(line.item);
+  const note = mealNote(line.item);
   return (
     <View style={[styles.line, !last && styles.lineBorder]}>
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         {/* Without a portion (the offline sample) the name keeps its amount: "Ayran, 250 ml". */}
         <Text style={typo.body}>{portion ? line.base : line.item.name}</Text>
-        <Text style={styles.kcal}>{n0(line.item.kcal)} kcal</Text>
+        <View style={styles.meta}>
+          <Text style={styles.kcal}>{n0(line.item.kcal)} kcal</Text>
+          {from ? <Text style={[typo.small, { color: C.mute }]}>{from}</Text> : null}
+          {needsLook(line.item) ? <Tag label="Check this" tone="pale" /> : null}
+        </View>
+        {note ? <Text style={typo.small}>{note}</Text> : null}
       </View>
       {portion ? (
         <PortionStepper
@@ -342,6 +358,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 64, paddingVertical: S.sm },
   lineBorder: { borderBottomWidth: 1, borderBottomColor: C.line },
   kcal: { ...typo.small, fontVariant: ['tabular-nums'] },
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.sm, rowGap: 2 },
   addLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: S.xs },

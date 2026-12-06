@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { watchDayLog } from '@/data/daylog';
+import { watchLatestLab } from '@/data/labs';
 import type { DayDoc, LogEntry } from '@/data/types';
 import { useLive } from '@/data/useLive';
 import { freshDelta, useFriendsRanking } from '@/data/useRanking';
@@ -13,7 +14,7 @@ import { ProjectionSection } from '@/features/you/ProjectionSection';
 import { SparkCard } from '@/features/you/SparkCard';
 import { useLabUpload } from '@/features/you/useLabUpload';
 import { useSignedIn } from '@/lib/auth';
-import { currentStreak, dayMonth, daysAgo, fromIso, longDate } from '@/lib/dates';
+import { currentStreak, dayMonth, daysAgo, fromIso, fullDate, longDate } from '@/lib/dates';
 import { friendlyError } from '@/lib/errors';
 import { dur, n0, shortName } from '@/lib/format';
 import { bestNextStep, explainChange, weekSummary } from '@/services/insights';
@@ -127,6 +128,7 @@ export default function YouScreen() {
   const metrics = useMetricSeries(uid, 30, today);
   const log = useLive(`${uid}|${today}`, watchDayLog(uid, today), {} as LogEntry);
   const lab = useLabUpload(() => router.push('/you/lab'));
+  const savedLab = useLive(uid, watchLatestLab(uid), null).data;
 
   const score = profile?.healthScore !== undefined ? Math.round(profile.healthScore) : null;
   const streak = metrics.daysLoading ? null : currentStreak(metrics.days.map((d) => d.date), today);
@@ -222,9 +224,19 @@ export default function YouScreen() {
 
       <Section title="Blood test">
         <ListCard>
+          {savedLab ? (
+            <ListRow
+              title="Latest test"
+              subtitle={`${fullDate(fromIso(savedLab.date))} · ${savedLab.values.length} ${savedLab.values.length === 1 ? 'value' : 'values'} saved`}
+              minHeight={64}
+              chevron
+              onPress={() => router.push('/you/lab')}
+              accessibilityLabel="Open your saved blood test"
+            />
+          ) : null}
           <ListRow
-            title="Latest test"
-            subtitle={`None yet · up to +${LAB_POINTS.max} points`}
+            title={savedLab ? 'New test' : 'Latest test'}
+            subtitle={savedLab ? 'Read another report' : `None yet · up to +${LAB_POINTS.max} points`}
             minHeight={64}
             last
             right={

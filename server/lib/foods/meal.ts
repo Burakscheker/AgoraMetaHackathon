@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FOOD_BY_ID, NUTRIENTS, TURKISH_UNIT_LABELS, UNIT_PLURALS, UNITS, type Food, type Nutrients, type UnitId } from "./data.ts";
+import { FOOD_BY_ID, NUTRIENTS, TURKISH_UNIT_LABELS, UNIT_PLURALS, UNITS, type Food, type Nutrient, type Nutrients, type UnitId } from "./data.ts";
 
 export const CONFIDENCE = ["low", "medium", "high"] as const;
 export type Confidence = (typeof CONFIDENCE)[number];
@@ -20,7 +20,20 @@ export const MealModelSchema = z.object({
 });
 export type MealModelOutput = z.infer<typeof MealModelSchema>;
 
-type Totals = Nutrients & { fruitVegPortions: number };
+export type Totals = Nutrients & { fruitVegPortions: number };
+
+/** Where a food's values come from, in the order they are looked for (foods/lookup.ts). */
+export const FOOD_SOURCES = ["personal", "table", "cache", "agent"] as const;
+export type FoodSource = (typeof FOOD_SOURCES)[number];
+
+/** What the checks (foods/checks.ts) say about a line: fine as it is, worth a look, or a question to answer. */
+export type Review = "auto" | "confirm" | "ask";
+
+/** One step behind an answer, shown in the app's "Used N tools" row. */
+export interface ToolStep {
+  name: string;
+  detail: string;
+}
 
 /** One line of the estimate. The first five fields are the app's MealItem; the rest feed the day score. */
 export interface EstimatedItem extends Totals {
@@ -30,6 +43,16 @@ export interface EstimatedItem extends Totals {
   unit: UnitId;
   grams: number;
   confidence: Confidence;
+  /** Where the values come from, and that source's name ("food table", "Open Food Facts", a site). */
+  source?: FoodSource;
+  sourceName?: string;
+  /** The name the food was looked up by, when the model did not pick it from the table. */
+  query?: string;
+  /** What the checks noticed; empty or absent when nothing. */
+  flags?: string[];
+  review?: Review;
+  /** For "ask" and adjusted lines: what the person should confirm. */
+  question?: string;
 }
 
 /** Response of POST /api/meal-estimate; matches the app's MealEstimate and adds `totals`. */
@@ -41,6 +64,10 @@ export interface MealEstimate {
   note?: string;
   /** Sum of the items: what the day score counts once the user confirms the meal. */
   totals: Totals;
+  /** The strictest review of the items. */
+  review?: Review;
+  /** How the answer was reached: lookups, checks and the control agent. */
+  tools?: ToolStep[];
 }
 
 const MAX_ITEMS = 12;
@@ -76,6 +103,9 @@ export interface ResolvedFood {
   food: Food;
   /** Where the values come from: "Open Food Facts", a site's name or "food table". */
   source: string;
+  /** Which step of the lookup found it; absent for the calorie agent's own findings. */
+  via?: FoodSource;
+  flags?: string[];
 }
 
 /**
@@ -133,6 +163,26 @@ export function nutritionFor(food: Food, unit: UnitId, amount: number): { grams:
 const formatAmount = (amount: number, unit: UnitId, grams: number) =>
   unit === "gram" ? `${amount} g` : `${amount} ${amount > 1 ? UNIT_PLURALS[unit] : UNITS[unit]} (${grams} g)`;
 
+const digitsOf = (n: Nutrient | "fruitVegPortions") => (n === "kcal" ? 0 : n === "salt" ? 2 : 1);
+
+/** Sum of the items, rounded like each of them. */
+export function sumTotals(items: readonly Totals[]): Totals {
+  const totals = {} as Totals;
+  for (const n of [...NUTRIENTS, "fruitVegPortions"] as const) totals[n] = round(items.reduce((sum, i) => sum + i[n], 0), digitsOf(n));
+  return totals;
+}
+
+/** An item at another amount of the same unit: every value is linear in the amount. */
+export function rescaleItem(item: EstimatedItem, amount: number): EstimatedItem {
+  const next = clampAmount(item.unit, amount);
+  if (next === item.amount || !(item.amount > 0)) return item;
+  const f = next / item.amount;
+  const out: EstimatedItem = { ...item, amount: next, grams: Math.round(item.grams * f) };
+  for (const n of [...NUTRIENTS, "fruitVegPortions"] as const) out[n] = round(item[n] * f, digitsOf(n));
+  out.name = `${item.name.replace(/,\s*\d+(?:\.\d+)?\s*[^,]*$/, "")}, ${formatAmount(next, item.unit, out.grams)}`;
+  return out;
+}
+
 /** Picks the table does not know: what the calorie agent is asked to look up. */
 export const unknownPicks = (raw: MealModelOutput) =>
   raw.items.slice(0, MAX_ITEMS).filter((p) => !(p.foodId && FOOD_BY_ID.has(p.foodId.trim())) && p.name.trim() !== "");
@@ -156,11 +206,16 @@ export function buildMealEstimate(
   for (const pick of raw.items.slice(0, MAX_ITEMS)) {
     let food = pick.foodId ? FOOD_BY_ID.get(pick.foodId.trim()) : undefined;
     let confidence = pick.confidence;
+    let origin: Pick<EstimatedItem, "source" | "sourceName" | "query" | "flags"> = { source: "table", sourceName: "food table" };
     if (!food) {
       const found = resolved.get(foodKey(pick.name));
       if (found) {
         food = found.food;
-        if (food.id.startsWith("web:")) {
+        const online = food.id.startsWith("web:");
+        const via: FoodSource = found.via ?? (online ? "agent" : "table");
+        origin = { source: via, sourceName: found.source, query: pick.name.trim().slice(0, 60), ...(found.flags?.length ? { flags: [...found.flags] } : {}) };
+        // A food the person saved before is theirs: no "found online" note, no lower confidence.
+        if (online && via !== "personal") {
           looked.push(`${food.name} (${found.source})`);
           // A label or a web page is a step further from the plate than the table.
           if (confidence === "high") confidence = "medium";
@@ -189,13 +244,10 @@ export function buildMealEstimate(
     const clamped = clampAmount(unit, amount);
     if (clamped !== amount) adjusted = true;
     const values = nutritionFor(food, unit, clamped);
-    items.push({ name: `${food.name}, ${formatAmount(clamped, unit, values.grams)}`, foodId: food.id, amount: clamped, unit, confidence, ...values });
+    items.push({ name: `${food.name}, ${formatAmount(clamped, unit, values.grams)}`, foodId: food.id, amount: clamped, unit, confidence, ...values, ...origin });
   }
 
-  const totals = {} as Totals;
-  for (const n of [...NUTRIENTS, "fruitVegPortions"] as const) {
-    totals[n] = round(items.reduce((sum, i) => sum + i[n], 0), n === "kcal" ? 0 : n === "salt" ? 2 : 1);
-  }
+  const totals = sumTotals(items);
 
   const notes: string[] = [];
   if (items.length === 0 && unknown.length === 0)

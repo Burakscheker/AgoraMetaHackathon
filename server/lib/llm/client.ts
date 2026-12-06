@@ -227,8 +227,10 @@ export async function completeWithTools(opts: {
   /** For reasoning models; "low" unless the step needs judgment more than speed. */
   reasoningEffort?: ReasoningEffort;
   timeoutMs?: number;
+  /** A key for this call only (an agent with its own key); otherwise the server's key. */
+  apiKey?: string;
 }): Promise<ToolTurn> {
-  const provider = resolveProvider("text");
+  const provider = resolveProvider("text", opts.apiKey);
   const candidates = opts.models?.length ? opts.models : [provider.model, ...provider.models.filter((m) => m !== provider.model)];
   let lastError: unknown;
   for (const [i, model] of candidates.entries()) {

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { addToDayLog, getDayLog, isEmptyEntry } from '@/data/daylog';
 import { saveMeal } from '@/data/meals';
+import { rememberMeal } from '@/data/myFoods';
 import { logWorkout, workoutKcal, workoutLabel, workoutsSince } from '@/data/workouts';
 import { WEEKLY_GOAL } from '@/features/workout/helpers';
 import type { DayDoc, HealthSetupDoc, LogEntry, UserProfile, WithId } from '@/data/types';
@@ -13,6 +14,8 @@ import { SERVER_URL } from '@/services/api';
 import { closeDay, getDay, getHealthSetup, parseDayNote } from '@/services/health';
 import { afterAdd, bestNextStep, describeEntry, explainChange, weekSummary } from '@/services/insights';
 import { totalsOf } from '@/services/portions';
+import { savedItem } from '@/services/review';
+import type { LogCheck } from '@/services/review';
 import { recordActivity } from '@/services/scoring';
 import { answerFollowUp, pendingFollowUps } from '@/services/survey';
 import { km, paceOf, parseWorkout } from '@/services/workouts';
@@ -27,6 +30,10 @@ class Trace {
   private steps: ToolStep[] = [];
   use(name: string, detail: string): void {
     this.steps.push({ name, detail });
+  }
+  /** The server's own steps behind an answer (lookups, checks, the control agent), after the app's. */
+  add(steps: readonly ToolStep[] | undefined): void {
+    for (const s of steps ?? []) this.use(s.name, s.detail);
   }
   take(): ToolStep[] | undefined {
     const steps = this.steps;
@@ -251,11 +258,12 @@ async function reply(uid: string, ctx: Live, text: string, trace: Trace): Promis
 }
 
 /** Sleep, water, steps, tobacco or alcohol in a note, read by the server; null when it found none or is not reachable. */
-async function readLog(text: string, setup: HealthSetupDoc | null, trace: Trace): Promise<{ entry: LogEntry; questions: string[] } | null> {
+async function readLog(text: string, setup: HealthSetupDoc | null, trace: Trace): Promise<{ entry: LogEntry; questions: string[]; checks?: LogCheck[] } | null> {
   if (!SERVER_URL) return null;
   try {
     const res = await parseDayNote(text, tracksTobacco(setup));
     trace.use('parse_daily_log', entryText(res.entry) || 'nothing to log');
+    trace.add(res.tools);
     return isEmptyEntry(res.entry) ? null : res;
   } catch {
     trace.use('parse_daily_log', 'failed');
@@ -293,7 +301,7 @@ async function readMessage(uid: string, ctx: Live, setup: HealthSetupDoc | null,
         post(uid, { kind: 'manual', text: MANUAL_HINT, target: 'log', tools: trace.take() });
         return false;
       }
-      post(uid, { kind: 'confirm', note: text, entry: log.entry, meal: null, questions: log.questions, state: 'open', tools: trace.take() });
+      post(uid, { kind: 'confirm', note: text, entry: log.entry, meal: null, questions: log.questions, checks: log.checks, state: 'open', tools: trace.take() });
       return true;
     }
     case 'exercise':
@@ -336,6 +344,7 @@ async function readMeal(uid: string, text: string, setup: HealthSetupDoc | null,
     return false;
   }
   trace.use('estimate_meal', meal.items.length === 0 ? 'no food found' : `${meal.items.length} ${meal.items.length === 1 ? 'item' : 'items'}, ${n0(meal.totalKcal)} kcal`);
+  trace.add(meal.tools);
   // Water, cigarettes and the like in the same note go on the same card.
   const log = mentionsManual ? await readLog(text, setup, trace) : null;
   if (meal.items.length === 0 && !log) {
@@ -344,7 +353,7 @@ async function readMeal(uid: string, text: string, setup: HealthSetupDoc | null,
     return false;
   }
   const food = meal.items.length > 0 ? meal : null;
-  post(uid, { kind: 'confirm', note: text, entry: log?.entry ?? {}, meal: food, questions: log?.questions, state: 'open', tools: trace.take() });
+  post(uid, { kind: 'confirm', note: text, entry: log?.entry ?? {}, meal: food, questions: log?.questions, checks: log?.checks, state: 'open', tools: trace.take() });
   if (mentionsManual && !log) post(uid, { kind: 'manual', text: MANUAL_ALSO, target: 'log' });
   return true;
 }
@@ -373,13 +382,15 @@ export async function add(uid: string, id: string): Promise<void> {
     if (meal && !card.mealSaved) {
       await saveMeal(uid, {
         photo: null,
-        items: meal.items,
+        items: meal.items.map(savedItem),
         totalKcal: meal.totalKcal,
         source: meal.model === 'mock' ? 'mock' : 'ai',
         model: meal.model,
         totals: totalsOf(meal.items),
       });
       patchConfirm(uid, id, { mealSaved: true });
+      // A food found outside the table is kept with the person's own foods, so it is not researched again.
+      if (meal.model !== 'mock') void rememberMeal(uid, meal.items.map((item) => ({ estimated: item, item })));
       trace.use('save_meal', `${n0(meal.totalKcal)} kcal`);
       // Points and badges are extras: the meal is saved even if they fail.
       badges = await recordActivity(uid, { type: 'meal_logged' }, ctx.profile.badges ?? []).catch(() => []);

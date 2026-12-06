@@ -3,6 +3,7 @@ import { LLM_LIMIT, methodNotAllowed, parseBody, preflight, route } from "@/lib/
 import { LOG_SYSTEM_PROMPT } from "@/lib/llm/prompts";
 import { completeStructured } from "@/lib/llm/structured";
 import { LogModelSchema, normalizeLog } from "@/lib/log/normalize";
+import { logTrace, reviewLog } from "@/lib/log/review";
 import { redact } from "@/lib/privacy/redact";
 
 const Body = z.object({
@@ -13,8 +14,9 @@ const Body = z.object({
 
 /**
  * Free-text daily note → sleep, activity, water, tobacco and alcohol, plus questions for what is
- * missing or implausible. Identifiers are removed before the text goes to the model; nothing is
- * stored here, the app saves the entry after the user confirms it.
+ * missing or implausible, and each field's review in the write gate's terms (lib/log/review.ts).
+ * Identifiers are removed before the text goes to the model; nothing is stored here, the app saves
+ * the entry after the user confirms it.
  */
 export const POST = route(
   async ({ req }) => {
@@ -28,7 +30,9 @@ export const POST = route(
         { role: "user", content: `Daily note:\n"""\n${redact(text).replace(/"""/g, '"')}\n"""` },
       ],
     });
-    return Response.json({ ...normalizeLog(data, { tracksTobacco }), model });
+    const parse = normalizeLog(data, { tracksTobacco });
+    const checks = reviewLog(data, parse);
+    return Response.json({ ...parse, checks, tools: logTrace(checks, parse.questions), model });
   },
   { limit: LLM_LIMIT },
 );

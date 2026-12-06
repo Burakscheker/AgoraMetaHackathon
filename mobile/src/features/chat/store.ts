@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { HealthSetupDoc, LogEntry } from '@/data/types';
 import { isoDay } from '@/lib/dates';
 import type { MealEstimate } from '@/services/ai';
+import type { LogCheck } from '@/services/review';
 import type { ChatWorkout } from '@/services/workouts';
 import type { FollowUpKey } from '@/services/survey';
 
@@ -33,6 +34,8 @@ export interface ConfirmMessage {
   workoutSaved?: boolean;
   /** What the server still wants to know about today (sleep, steps…); asked after Add so they don't crowd the card. */
   questions?: string[];
+  /** The server's review of each field of the note; marked fields are pointed out on the card. */
+  checks?: LogCheck[];
   state: 'open' | 'adding' | 'added' | 'dismissed';
   /** Today's log after this entry was added; set once, so a retry never adds it twice. */
   total?: LogEntry;

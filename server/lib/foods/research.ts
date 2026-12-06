@@ -59,6 +59,13 @@ export function searchFoodTable(query: string, limit = 5) {
     }));
 }
 
+/** The table food called exactly `name` (its id, its name, or its name without the part in parentheses). */
+export function exactTableFood(name: string): Food | undefined {
+  const key = foodKey(name);
+  if (!key) return undefined;
+  return FOODS.find((food) => food.id === key || foodKey(food.name) === key || foodKey(food.name.replace(/\(.*?\)/g, " ")) === key);
+}
+
 /** + − × ÷ and parentheses over decimal numbers (a decimal comma is fine). Anything else throws. */
 export function calculate(expression: string): number {
   if (expression.length > 200) throw new Error("Expression too long.");
@@ -172,4 +179,65 @@ export function toResolvedFood(f: AgentFood): ResolvedFood | null {
     ...(f.alcohol ? { alcohol: true } : {}),
   };
   return { food, source: shortSource(f.source) };
+}
+
+/**
+ * A found food as a flat record: what the shared cache stores (foods/cache.ts) and what the app keeps
+ * in a person's own foods and sends back (foods/personal.ts). Values are per 100 g.
+ */
+export const FoodRecordSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  /** Set when the food is one of the table's; the numbers are then not read. */
+  tableFoodId: z.string().trim().min(1).max(80).nullish(),
+  unit: z.string().trim().min(1).max(20),
+  gramsPerUnit: z.number(),
+  per100: z.object({
+    kcal: z.number(),
+    protein: z.number(),
+    carbs: z.number(),
+    freeSugar: z.number(),
+    fat: z.number(),
+    satFat: z.number(),
+    fiber: z.number(),
+    salt: z.number(),
+  }),
+  alcohol: z.boolean().nullish(),
+  source: z.string().trim().max(60).nullish(),
+});
+export type FoodRecord = z.infer<typeof FoodRecordSchema>;
+
+/** A found food as a record; table foods keep only their id. */
+export function toRecord(found: ResolvedFood): FoodRecord {
+  const { food } = found;
+  return {
+    name: food.name,
+    tableFoodId: food.id.startsWith("web:") ? null : food.id,
+    unit: food.units[0][0],
+    gramsPerUnit: food.units[0][1],
+    per100: { ...food.per100 },
+    alcohol: Boolean(food.alcohol),
+    source: found.source,
+  };
+}
+
+/**
+ * A record back as a food, through the same checks as a fresh finding: a stored or sent record is
+ * not trusted more than the agent's own answer.
+ */
+export function fromRecord(record: FoodRecord): ResolvedFood | null {
+  if (record.tableFoodId) {
+    const food = FOOD_BY_ID.get(record.tableFoodId);
+    return food ? { food, source: "food table" } : null;
+  }
+  return toResolvedFood({
+    query: record.name,
+    found: true,
+    tableFoodId: null,
+    name: record.name,
+    unit: record.unit,
+    gramsPerUnit: record.gramsPerUnit,
+    ...record.per100,
+    alcohol: Boolean(record.alcohol),
+    source: record.source || "web",
+  });
 }

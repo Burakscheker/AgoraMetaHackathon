@@ -2,18 +2,53 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { saveLab, watchLatestLab } from '@/data/labs';
+import { useLive } from '@/data/useLive';
 import { LabMarkerCard, STATUS_TONE } from '@/features/you/LabMarkerCard';
 import { useLabUpload } from '@/features/you/useLabUpload';
+import { useSignedIn } from '@/lib/auth';
 import { fromIso, fullDate } from '@/lib/dates';
+import { friendlyError } from '@/lib/errors';
 import { signed } from '@/lib/format';
-import { LAB_POINTS, LAB_STATUS_LABEL, lastLab } from '@/services/labs';
+import { LAB_POINTS, LAB_STATUS_LABEL, lastLab, setLastLab } from '@/services/labs';
 import { BackLink, Button, Card, EmptyState, H2, ListCard, ListRow, Notice, Screen, Small, Tag } from '@/ui/components';
 import { C, num, S, typo } from '@/ui/theme';
 
 export default function LabScreen() {
   const router = useRouter();
-  const [result, setResult] = useState(lastLab);
-  const lab = useLabUpload(setResult);
+  const { uid } = useSignedIn();
+  // The test read in this session comes first; without one, the test saved last.
+  const [read, setRead] = useState(lastLab);
+  const stored = useLive(uid, watchLatestLab(uid), null);
+  const result = read ?? stored.data;
+  const lab = useLabUpload(setRead);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  async function save() {
+    if (!read || read.sample || read.saved) return;
+    setSaveError(null);
+    setSaving(true);
+    try {
+      await saveLab(uid, read);
+      const kept = { ...read, saved: true };
+      setLastLab(kept);
+      setRead(kept);
+    } catch (e) {
+      setSaveError(friendlyError(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!result && stored.loading) {
+    return (
+      <Screen gap={S.md} contentStyle={{ paddingTop: S.md }}>
+        <BackLink label="Today" />
+        <H2>Your blood test</H2>
+      </Screen>
+    );
+  }
 
   if (!result) {
     return (
@@ -122,7 +157,22 @@ export default function LabScreen() {
       <Small>Not medical advice. Talk to your doctor about your results.</Small>
 
       <View style={styles.grow} />
-      <Button label="Back to Today" onPress={() => (router.canGoBack() ? router.back() : router.replace('/you'))} />
+      {result.sample ? null : result.saved ? (
+        <Notice tone="tip" title="Saved">
+          Your values and the overview are kept with your account. The PDF itself is not stored.
+        </Notice>
+      ) : (
+        <>
+          <Small>Nothing is kept until you save. Only the values and the overview are saved, never the PDF.</Small>
+          <Button label="Save result" icon="check" onPress={() => void save()} loading={saving} accessibilityHint="Keeps these values with your account" />
+        </>
+      )}
+      {saveError ? <Notice tone="error">{saveError}</Notice> : null}
+      <Button
+        label="Back to Today"
+        variant={result.sample || result.saved ? 'primary' : 'outline'}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/you'))}
+      />
     </Screen>
   );
 }
