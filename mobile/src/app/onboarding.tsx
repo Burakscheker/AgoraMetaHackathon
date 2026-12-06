@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PRIVACY_NOTICE_VERSION } from '@/data/profile';
 import type { Sex } from '@/data/types';
 import { signOutUser, useSignedIn } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
@@ -83,6 +84,8 @@ export default function OnboardingScreen() {
 
   // While the last step is saving, finish() navigates itself once the answers and the badge are written.
   if (profile?.healthScore !== undefined && !busy) return <Redirect href="/" />;
+  // About your data comes before the starting questions.
+  if (profile && profile.privacyNoticeRead?.version !== PRIVACY_NOTICE_VERSION) return <Redirect href="/about-data" />;
   if (!profile) return <Centered />;
   if (profile.persona === 'ece') {
     if (SERVER_URL) {

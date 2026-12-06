@@ -1,13 +1,15 @@
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 
+import { PRIVACY_NOTICE_VERSION } from '@/data/profile';
 import { useAuth } from '@/lib/auth';
 import { TabBar } from '@/ui/TabBar';
 import { C } from '@/ui/theme';
 
 export default function TabsLayout() {
   const { profile } = useAuth();
-  // A new account has no score yet: the four starting questions come first.
+  // First the About your data screen, then (for a new account without a score) the four starting questions.
+  if (profile && profile.privacyNoticeRead?.version !== PRIVACY_NOTICE_VERSION) return <Redirect href="/about-data" />;
   if (profile && profile.healthScore === undefined) return <Redirect href="/onboarding" />;
 
   return (

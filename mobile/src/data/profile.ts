@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
 
@@ -22,6 +22,12 @@ export async function ensureProfile(uid: string, displayName: string, persona: U
     createdAt: serverTimestamp(),
   });
 }
+
+/** Version of the About your data text the person read; a new version asks again. */
+export const PRIVACY_NOTICE_VERSION = 'layer1-2026-12-06';
+
+/** Records that the person read and understood the About your data text (not a consent). */
+export const markPrivacyNoticeRead = (uid: string) => updateDoc(userDoc(uid), { privacyNoticeRead: { version: PRIVACY_NOTICE_VERSION, at: serverTimestamp() } });
 
 export const watchProfile =
   (uid: string): Subscribe<WithId<UserProfile> | null> =>

@@ -62,6 +62,7 @@ function RootStack() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         {/* Full-screen steps without the tab bar. */}
+        <Stack.Screen name="about-data" options={{ gestureEnabled: false }} />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         <Stack.Screen name="chat" />
         <Stack.Screen name="log" />
@@ -78,6 +79,8 @@ function RootStack() {
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" options={{ ...header, title: 'Create account' }} />
       </Stack.Protected>
+      {/* Linked from About your data and from sign-up, signed in or not. */}
+      <Stack.Screen name="privacy-notice" />
     </Stack>
   );
 }

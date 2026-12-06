@@ -44,6 +44,8 @@ export interface UserProfile {
   badges: string[];
   /** 'ece' when the account was filled with the demo persona. */
   persona: 'ece' | null;
+  /** When the person ticked "I have read and understood" on the About your data screen, and which text version. */
+  privacyNoticeRead?: { version: string; at: Timestamp };
   createdAt: Timestamp;
 }
 
