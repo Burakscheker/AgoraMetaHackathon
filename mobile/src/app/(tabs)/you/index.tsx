@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { watchDayLog } from '@/data/daylog';
@@ -14,6 +15,7 @@ import { useSignedIn } from '@/lib/auth';
 import { currentStreak, dayMonth, daysAgo, fromIso, longDate } from '@/lib/dates';
 import { friendlyError } from '@/lib/errors';
 import { dur, n0, shortName } from '@/lib/format';
+import { bestNextStep, explainChange, weekSummary } from '@/services/insights';
 import { LAB_POINTS } from '@/services/labs';
 import { BADGES, STREAK_GOAL } from '@/services/scoring';
 import { Button, ListCard, ListRow, Notice, ProgressBar, Row, Screen, Section, Segments, Tag, Tile } from '@/ui/components';
@@ -33,7 +35,31 @@ function dayLabel(date: string, today: string): string {
   return dayMonth(date);
 }
 
-/** "Uyku  7 sa 30 dk / 8 sa" over a bar; a missing value says where to add it and opens the chat. */
+/** A row of the "Skorun" card: opens a screen, or with `text` unfolds an answer the chat also gives. */
+function ScoreRow({ title, subtitle, text, onPress, disabled, last }: { title: string; subtitle?: string; text?: string; onPress?: () => void; disabled?: boolean; last?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const unfolds = text !== undefined;
+  return (
+    <View style={[styles.scoreRow, !last && styles.recordLine]}>
+      <Pressable
+        onPress={unfolds ? () => setOpen((o) => !o) : onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
+        accessibilityState={unfolds ? { expanded: open, disabled } : { disabled }}
+        style={({ pressed }) => [styles.scoreHead, (pressed || disabled) && { opacity: 0.6 }]}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={typo.body}>{title}</Text>
+          {subtitle ? <Text style={typo.small}>{subtitle}</Text> : null}
+        </View>
+        {disabled ? null : <Text style={[typo.body, { color: C.mute }, unfolds && open && styles.chevronOpen]}>›</Text>}
+      </Pressable>
+      {unfolds && open ? <Text style={[typo.small, styles.answer]}>{text}</Text> : null}
+    </View>
+  );
+}
+
+/** "Uyku  7 sa 30 dk / 8 sa" over a bar; a missing value says where to add it and opens the daily log. */
 function RecordRow({
   label,
   value,
@@ -71,12 +97,12 @@ function RecordRow({
   if (value === null) {
     return (
       <Pressable
-        onPress={() => router.push('/chat')}
+        onPress={() => router.push('/log')}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: kayıt yok. Sohbette yazabilirsin`}
+        accessibilityLabel={`${label}: kayıt yok. Günlük kayıttan girebilirsin`}
         style={({ pressed }) => [styles.record, !last && styles.recordLine, pressed && { opacity: 0.6 }]}>
         {head}
-        <Text style={typo.small}>Sohbette yazabilirsin</Text>
+        <Text style={typo.small}>Günlük kayıttan girebilirsin</Text>
       </Pressable>
     );
   }
@@ -112,6 +138,8 @@ export default function YouScreen() {
   const recordsLoading = log.loading || metrics.setupLoading || (metrics.daysLoading && records?.date !== today);
   const stepsGoal = metrics.setup?.targets?.steps || null;
   const error = metrics.error ?? log.error;
+  const closedToday = metrics.days.some((d) => d.date === today);
+  const hasScore = profile?.healthScore !== undefined;
 
   return (
     <Screen>
@@ -164,6 +192,29 @@ export default function YouScreen() {
       </Row>
 
       {error ? <Notice tone="error">{friendlyError(error)}</Notice> : null}
+
+      {/* What the chat answers, one tap away: the same texts, from the same closed days. */}
+      {hasScore ? (
+        <Section title="Skorun">
+          <ListCard>
+            <ScoreRow title="Böyle devam edersen" subtitle="Şimdiki sen ve değişen sen: skorun nereye gider" onPress={() => router.push('/future')} />
+            <ScoreRow title="Günlük kayıt" subtitle="Uyku, su, adım, sigara ve alkol" onPress={() => router.push('/log')} />
+            <ScoreRow
+              title="Günü kapat"
+              subtitle={closedToday ? 'Bugün kapandı' : 'Bugünün puanı skoruna işlenir'}
+              onPress={() => router.push({ pathname: '/chat', params: { q: 'Günü kapat' } })}
+              disabled={closedToday || metrics.daysLoading}
+            />
+            {!metrics.daysLoading ? (
+              <>
+                <ScoreRow title="Skorum neden değişti?" text={explainChange(metrics.days)} />
+                <ScoreRow title="Bu haftanın özeti" text={weekSummary(metrics.days)} />
+                <ScoreRow title="Bugün en çok ne işe yarar?" text={bestNextStep(metrics.days, metrics.setup, log.data)} last />
+              </>
+            ) : null}
+          </ListCard>
+        </Section>
+      ) : null}
 
       <Section title="Son kayıtların" right={!recordsLoading && records ? dayLabel(records.date, today) : undefined}>
         <ListCard>
@@ -234,6 +285,10 @@ const styles = StyleSheet.create({
   // 44px touch target that sits 12px into the edge, as in the design.
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -12, marginRight: -12 },
   barSpace: { height: 6 },
+  scoreRow: { paddingVertical: S.xs },
+  scoreHead: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: S.sm },
+  chevronOpen: { transform: [{ rotate: '90deg' }] },
+  answer: { paddingBottom: S.sm, color: C.ink },
   record: { paddingVertical: S.sm, gap: 6 },
   recordLine: { borderBottomWidth: 1, borderBottomColor: C.line },
   recordHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: S.sm },

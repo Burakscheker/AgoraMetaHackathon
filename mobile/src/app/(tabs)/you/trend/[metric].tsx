@@ -45,7 +45,7 @@ const EMPTY: Record<MetricId, { title: string; body: string }> = {
   },
   kilo: { title: 'Grafik için en az iki tartı gerekir', body: 'Aşağıdan bugünkü kilonu gir; her gün bir ölçüm kaydedilir.' },
   nabiz: { title: 'Bu dönemde veri yok', body: 'Nabız için telefon ya da saat bağlantısı henüz yok.' },
-  uyku: { title: 'Bu dönemde yeterli uyku kaydı yok', body: 'Sohbette kaç saat uyuduğunu yaz; günü kapattığında uyku burada görünür.' },
+  uyku: { title: 'Bu dönemde yeterli uyku kaydı yok', body: 'Günlük kayıttan dün geceki uykunu gir; günü kapattığında uyku burada görünür.' },
 };
 
 /** "6 Kasım". */
@@ -180,7 +180,7 @@ export default function TrendScreen() {
             metric === 'kalori' ? (
               <Button label="Öğün ekle" variant="outline" size="md" onPress={() => router.push('/food')} />
             ) : metric === 'uyku' ? (
-              <Button label="Sohbete yaz" variant="outline" size="md" onPress={() => router.push('/chat')} />
+              <Button label="Günlük kayda gir" variant="outline" size="md" onPress={() => router.push('/log')} />
             ) : undefined
           }
         />
