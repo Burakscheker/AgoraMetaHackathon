@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { PhoneFrame } from '@/components/PhoneFrame';
 import { SetupNeeded } from '@/components/SetupNeeded';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { firebaseConfigured } from '@/lib/firebase';
@@ -21,7 +22,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold });
   if (!fontsLoaded && !fontError) return null;
   return (
-    <>
+    <PhoneFrame>
       <StatusBar style="dark" />
       {firebaseConfigured ? (
         <AuthProvider>
@@ -30,7 +31,7 @@ export default function RootLayout() {
       ) : (
         <SetupNeeded />
       )}
-    </>
+    </PhoneFrame>
   );
 }
 
