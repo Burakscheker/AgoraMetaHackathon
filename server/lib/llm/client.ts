@@ -167,7 +167,7 @@ async function send(provider: Provider, model: string, timeoutMs: number, payloa
         Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
         // Header values must be ASCII.
-        "X-Title": "Saglik Skoru",
+        "X-Title": "Agora Health",
       },
       body: JSON.stringify({ model, ...payload }),
       signal: AbortSignal.timeout(timeoutMs),

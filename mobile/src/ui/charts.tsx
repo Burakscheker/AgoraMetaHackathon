@@ -12,12 +12,13 @@ function useWidth(): [number, (e: { nativeEvent: { layout: { width: number } } }
 // SVG text falls back to a serif font on the web unless a family is set.
 const LABEL = { fontSize: 11, fill: C.mute, fontFamily: Platform.OS === 'web' ? 'system-ui, sans-serif' : undefined } as const;
 
-/** "Bugün", "10 gün", "2 ay", "1 yıl": a day offset on a 30-, 90- or 365-day axis. */
+/** "Today", "10 days", "2 months", "1 year": a day offset on a 30-, 90- or 365-day axis. */
 export function horizonLabel(horizon: number, t: number): string {
-  if (t === 0) return 'Bugün';
-  if (horizon <= 31) return `${Math.round(t)} gün`;
-  if (t >= 360) return '1 yıl';
-  return `${Math.round(t / 30.4)} ay`;
+  if (t === 0) return 'Today';
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (horizon <= 31) return plural(Math.round(t), 'day');
+  if (t >= 360) return '1 year';
+  return plural(Math.round(t / 30.4), 'month');
 }
 
 /**

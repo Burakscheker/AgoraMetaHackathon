@@ -1,5 +1,5 @@
 /**
- * Demo-only content, kept in one place. Anything shown from this file is marked "Örnek" on screen.
+ * Demo-only content, kept in one place. Anything shown from this file is marked "Sample" on screen.
  * - DEMO_FRIENDS fill the Friends tab of the demo account (persona "ece") only.
  * - restingHeartRate() stands in until a phone or watch health connection exists.
  */

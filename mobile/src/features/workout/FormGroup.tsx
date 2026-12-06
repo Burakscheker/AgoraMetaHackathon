@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { C, F, typo } from '@/ui/theme';
 
-/** A form field's 13px semibold label over its control, as the design's "Tür", "Süre" and "Yoğunluk". */
+/** A form field's 13px semibold label over its control, as the design's "Type", "Duration" and "Intensity". */
 export function FormGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View style={styles.group}>

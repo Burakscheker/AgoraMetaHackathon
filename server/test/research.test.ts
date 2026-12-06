@@ -9,7 +9,7 @@ const albeni = (change: Partial<AgentFood> = {}): AgentFood => ({
   found: true,
   tableFoodId: null,
   name: "Ülker Albeni",
-  unit: "adet",
+  unit: "piece",
   gramsPerUnit: 40,
   kcal: 496,
   protein: 5.1,
@@ -42,6 +42,8 @@ describe("calculator tool", () => {
 
 describe("food table search", () => {
   test("matches whole words from their start", () => {
+    assert.ok(searchFoodTable("lentil soups").some((r) => r.id === "mercimek_corbasi"));
+    // Turkish names still meet the table through its ids.
     assert.ok(searchFoodTable("mercimek çorba").some((r) => r.id === "mercimek_corbasi"));
     // "mac" sits inside "lahmacun" but starts no word of it.
     assert.ok(!searchFoodTable("Big Mac").some((r) => r.id === "lahmacun"));
@@ -76,18 +78,18 @@ describe("agent findings", () => {
   test("a table id is kept only when the name search finds it too", () => {
     const lahmacun = toResolvedFood(albeni({ query: "Big Mac", name: "Big Mac", tableFoodId: "lahmacun", gramsPerUnit: 220, kcal: 257, protein: 12, carbs: 20, freeSugar: 3, fat: 14, satFat: 5 }));
     assert.equal(lahmacun?.food.id, "web:big_mac");
-    const soup = toResolvedFood(albeni({ query: "mercimek çorbası", tableFoodId: "mercimek_corbasi" }));
+    const soup = toResolvedFood(albeni({ query: "lentil soup", tableFoodId: "mercimek_corbasi" }));
     assert.equal(soup?.food.id, "mercimek_corbasi");
-    assert.equal(soup?.source, "yemek tablosu");
+    assert.equal(soup?.source, "food table");
   });
 
   test("alcohol skips the energy check, which it would fail", () => {
-    // Rakı: 251 kcal from alcohol alone, nothing from the macros.
-    const raki = { query: "Yeni Rakı", name: "Yeni Rakı", unit: "kadeh", gramsPerUnit: 50, kcal: 251, protein: 0, carbs: 0, freeSugar: 0, fat: 0, satFat: 0, fiber: 0, salt: 0 };
+    // Raki: 251 kcal from alcohol alone, nothing from the macros.
+    const raki = { query: "Yeni Rakı", name: "Yeni Rakı", unit: "shot", gramsPerUnit: 50, kcal: 251, protein: 0, carbs: 0, freeSugar: 0, fat: 0, satFat: 0, fiber: 0, salt: 0 };
     assert.equal(toResolvedFood(albeni({ ...raki, alcohol: false })), null);
     const found = toResolvedFood(albeni({ ...raki, alcohol: true }));
     assert.ok(found?.food.alcohol);
-    assert.deepEqual(found.food.units, [["porsiyon", 50]], "an unknown unit becomes porsiyon");
+    assert.deepEqual(found.food.units, [["porsiyon", 50]], "an unknown unit becomes a portion");
   });
 
   test("the answer schema accepts what the agent sends", () => {
@@ -99,16 +101,16 @@ describe("agent findings", () => {
 describe("meals with found foods", () => {
   const raw: MealModelOutput = {
     items: [
-      { foodId: null, name: "Ülker Albeni", unit: "adet", amount: 2, confidence: "high" },
-      { foodId: "ayran", name: "Ayran", unit: "bardak", amount: 1, confidence: "high" },
-      { foodId: null, name: "Bilinmeyen tatlı", unit: "porsiyon", amount: 1, confidence: "low" },
+      { foodId: null, name: "Ülker Albeni", unit: "piece", amount: 2, confidence: "high" },
+      { foodId: "ayran", name: "Ayran", unit: "glass", amount: 1, confidence: "high" },
+      { foodId: null, name: "Mystery dessert", unit: "portion", amount: 1, confidence: "low" },
     ],
   };
 
   test("only foods missing from the table are looked up", () => {
     assert.deepEqual(
       unknownPicks(raw).map((p) => p.name),
-      ["Ülker Albeni", "Bilinmeyen tatlı"],
+      ["Ülker Albeni", "Mystery dessert"],
     );
   });
 
@@ -122,13 +124,13 @@ describe("meals with found foods", () => {
     assert.equal(bar.kcal, 397);
     assert.equal(bar.confidence, "medium", "a web value is never 'high'");
     assert.equal(meal.items.length, 2);
-    assert.match(meal.note ?? "", /internetten bulundu: Ülker Albeni \(nutrola\.app\)/);
-    assert.match(meal.note ?? "", /Listede bulunamadı: Bilinmeyen tatlı/);
+    assert.match(meal.note ?? "", /found online: Ülker Albeni \(nutrola\.app\)/);
+    assert.match(meal.note ?? "", /Not found in the list: Mystery dessert/);
   });
 
   test("without findings the meal is what it was before the agent", () => {
     const meal = buildMealEstimate(raw, "m", "text");
     assert.equal(meal.items.length, 1);
-    assert.match(meal.note ?? "", /Listede bulunamadı: Ülker Albeni, Bilinmeyen tatlı/);
+    assert.match(meal.note ?? "", /Not found in the list: Ülker Albeni, Mystery dessert/);
   });
 });

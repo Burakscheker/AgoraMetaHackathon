@@ -43,7 +43,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Kamera, öğün fotoğrafı çekmek ve kurum grubunun QR kodunu okumak için kullanılır.",
+          "cameraPermission": "HealthOps uses the camera to photograph a meal and to scan your organization group's QR code.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

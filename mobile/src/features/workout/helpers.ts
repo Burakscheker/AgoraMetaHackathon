@@ -2,7 +2,7 @@ import type { WorkoutDoc } from '@/data/types';
 import { workoutLabel } from '@/data/workouts';
 import { dayMonth, daysBetween, fromIso, WEEKDAYS } from '@/lib/dates';
 
-/** Workouts a week the Workout tab counts towards: "3 / 4 antrenman bu hafta". */
+/** Workouts a week the Workout tab counts towards: "3 / 4 workouts this week". */
 export const WEEKLY_GOAL = 4;
 
 /** The duration a workout may have, in minutes. */
@@ -19,15 +19,15 @@ export function parseMinutes(text: string): number | null {
 /** The message under the duration field, or null. An empty field only counts once saving was tried. */
 export function minutesProblem(text: string, tried: boolean): string | null {
   if (parseMinutes(text) !== null) return null;
-  if (text !== '') return `Süre ${MIN_MINUTES} ile ${MAX_MINUTES} dakika arasında olmalı.`;
-  return tried ? 'Süreyi dakika olarak yaz.' : null;
+  if (text !== '') return `Duration must be between ${MIN_MINUTES} and ${MAX_MINUTES} minutes.`;
+  return tried ? 'Enter the duration in minutes.' : null;
 }
 
-/** "Bugün", "Dün", the weekday within the last week, else "5 Ara". */
+/** "Today", "Yesterday", the weekday within the last week, else "Dec 5". */
 export function dayLabel(date: string, today: string): string {
   const ago = daysBetween(date, today);
-  if (ago === 0) return 'Bugün';
-  if (ago === 1) return 'Dün';
+  if (ago === 0) return 'Today';
+  if (ago === 1) return 'Yesterday';
   if (ago > 1 && ago < 7) return WEEKDAYS[fromIso(date).getDay()];
   return dayMonth(date);
 }

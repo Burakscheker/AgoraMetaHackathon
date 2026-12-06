@@ -57,8 +57,8 @@ describe("meal estimate", () => {
     const e = buildMealEstimate(
       {
         items: [
-          pick("mercimek_corbasi", "kase", 1),
-          pick("beyaz_ekmek", "dilim", 2, "medium"),
+          pick("mercimek_corbasi", "bowl", 1),
+          pick("beyaz_ekmek", "slices", 2, "medium"),
           pick("coban_salata", "porsiyon", 1),
         ],
       },
@@ -67,9 +67,9 @@ describe("meal estimate", () => {
     assert.deepEqual(
       e.items.map((i) => [i.name, i.grams, i.kcal]),
       [
-        ["Mercimek çorbası, 1 kase", 250, 188],
-        ["Beyaz ekmek, 2 dilim", 60, 159],
-        ["Çoban salata, 1 porsiyon", 200, 100],
+        ["Lentil soup, 1 bowl (250 g)", 250, 188],
+        ["White bread, 2 slices (60 g)", 60, 159],
+        ["Shepherd's salad, 1 portion (200 g)", 200, 100],
       ],
     );
     assert.equal(e.totalKcal, 447);
@@ -87,41 +87,52 @@ describe("meal estimate", () => {
     assert.equal(typeof item.name, "string");
   });
 
-  test("grams, ml and Turkish unit labels are understood", () => {
+  test("grams, ml, English labels and the old Turkish ones are understood", () => {
     const e = buildMealEstimate(
-      { items: [pick("pirinc_pilavi", "gram", 150), pick("ayran", "ml", 300), pick("ayran", "şişe", 1), pick("bal", "Tatlı kaşığı", 2)] },
+      {
+        items: [
+          pick("pirinc_pilavi", "gram", 150),
+          pick("ayran", "ml", 300),
+          pick("ayran", "Bottle", 1),
+          pick("bal", "teaspoons", 2),
+          pick("ayran", "şişe", 0.5),
+        ],
+      },
       "m",
     );
     assert.deepEqual(
-      e.items.map((i) => [i.name, i.kcal]),
+      e.items.map((i) => [i.name, i.unit, i.kcal]),
       [
-        ["Pirinç pilavı, 150 g", 255],
-        ["Ayran, 300 g", 111],
-        ["Ayran, 1 şişe", 111],
-        ["Bal, 2 tatlı kaşığı", 43],
+        ["Rice pilaf, 150 g", "gram", 255],
+        ["Ayran (yogurt drink), 300 g", "gram", 111],
+        ["Ayran (yogurt drink), 1 bottle (300 g)", "sise", 111],
+        ["Honey, 2 tsp (14 g)", "tatli_kasigi", 43],
+        ["Ayran (yogurt drink), 0.5 bottle (150 g)", "sise", 56],
       ],
     );
     assert.equal(toUnitId("YEMEK KAŞIĞI"), "yemek_kasigi");
+    assert.equal(toUnitId("Tbsp"), "yemek_kasigi");
+    assert.equal(toUnitId("bowls"), "kase");
     assert.equal(toUnitId("litre"), undefined);
   });
 
   test("a unit the food does not have falls back to one default portion", () => {
     const e = buildMealEstimate({ items: [pick("ayran", "dilim", 3)] }, "m");
     assert.deepEqual([e.items[0].unit, e.items[0].amount, e.items[0].kcal, e.items[0].confidence], ["bardak", 1, 74, "low"]);
-    assert.match(e.note ?? "", /varsayılan ölçüye/);
+    assert.match(e.note ?? "", /default size/);
     assert.equal(e.confidence, "low");
   });
 
   test("foods outside the table are listed for manual entry", () => {
-    const e = buildMealEstimate({ items: [pick(null, "porsiyon", 1, "high", "Suşi"), pick("sushi_roll", "adet", 6, "high", "Maki"), pick("cay", "bardak", 1)] }, "m");
+    const e = buildMealEstimate({ items: [pick(null, "portion", 1, "high", "Sushi"), pick("sushi_roll", "piece", 6, "high", "Maki"), pick("cay", "glass", 1)] }, "m");
     assert.equal(e.items.length, 1);
-    assert.equal(e.note, "Listede bulunamadı: Suşi, Maki. Bunları elle ekleyebilirsin.");
+    assert.equal(e.note, "Not found in the list: Sushi, Maki. You can add them by hand.");
     assert.equal(e.confidence, "low");
   });
 
   test("an empty photo says so", () => {
     const e = buildMealEstimate({ items: [] }, "m");
-    assert.deepEqual([e.items.length, e.totalKcal, e.confidence, e.note], [0, 0, "low", "Fotoğrafta yiyecek ya da içecek bulunamadı."]);
+    assert.deepEqual([e.items.length, e.totalKcal, e.confidence, e.note], [0, 0, "low", "No food or drink found in the photo."]);
   });
 
   test("amounts are kept in bounds", () => {

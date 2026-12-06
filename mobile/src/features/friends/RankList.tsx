@@ -3,18 +3,18 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { DeltaChip } from '@/ui/components';
 import { C, F, RADIUS, typo } from '@/ui/theme';
 
-import { changeWords } from './text';
+import { changeWords, plural } from './text';
 
 export interface RankItem {
   id: string;
   rank: number;
   name: string;
-  /** Your own row: "Sen" on pale yellow. */
+  /** Your own row: "You" on pale yellow. */
   me: boolean;
   score: number;
   /** Change since yesterday; no chip when unknown. */
   delta: number | null;
-  /** Earned badges: a yellow "N rozet" pill before the change when above 0. */
+  /** Earned badges: a yellow "N badges" pill before the change when above 0. */
   badges?: number;
   onPress?: () => void;
 }
@@ -33,13 +33,13 @@ export function RankList({ items }: { items: readonly RankItem[] }) {
 }
 
 function RankRow({ item, last, rankWidth }: { item: RankItem; last: boolean; rankWidth: number }) {
-  const name = item.me ? 'Sen' : item.name;
+  const name = item.me ? 'You' : item.name;
   const strong = item.me ? styles.strong : null;
   const label = [
-    `${item.rank}. ${name}`,
-    `${item.score} puan`,
+    `#${item.rank} ${name}`,
+    `${item.score} points`,
     item.delta === null ? null : changeWords(item.delta),
-    item.badges ? `${item.badges} rozet` : null,
+    item.badges ? plural(item.badges, 'badge') : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -51,7 +51,7 @@ function RankRow({ item, last, rankWidth }: { item: RankItem; last: boolean; ran
       </Text>
       {item.badges ? (
         <View style={styles.badges}>
-          <Text style={styles.badgesText}>{item.badges} rozet</Text>
+          <Text style={styles.badgesText}>{plural(item.badges, 'badge')}</Text>
         </View>
       ) : null}
       {item.delta !== null ? <DeltaChip value={item.delta} /> : null}
@@ -64,7 +64,7 @@ function RankRow({ item, last, rankWidth }: { item: RankItem; last: boolean; ran
       onPress={item.onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint="Profilini açar"
+      accessibilityHint="Opens their profile"
       style={({ pressed }) => [rowStyle, pressed && { opacity: 0.6 }]}>
       {content}
     </Pressable>

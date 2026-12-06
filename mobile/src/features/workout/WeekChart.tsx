@@ -43,14 +43,14 @@ export function WeekChart({ days, today }: { days: readonly Day[]; today: string
   );
 }
 
-/** What a screen reader says, as the design: "Çarşamba koşu 32 dakika, Perşembe yürüyüş 45 dakika. Bugün henüz antrenman yok." */
+/** What a screen reader says, as the design: "Wednesday running 32 minutes, Thursday walking 45 minutes. No workout yet today." */
 function describe(days: readonly Day[], today: string): string {
   const done = days
     .filter((d) => d.minutes > 0)
-    .map((d) => `${WEEKDAYS[fromIso(d.date).getDay()]} ${d.kinds.join(' ve ').toLocaleLowerCase('tr')} ${d.minutes} dakika`);
-  if (done.length === 0) return 'Bu hafta henüz antrenman yok.';
+    .map((d) => `${WEEKDAYS[fromIso(d.date).getDay()]} ${d.kinds.join(' and ').toLowerCase()} ${d.minutes} minutes`);
+  if (done.length === 0) return 'No workouts yet this week.';
   const todayDone = days.some((d) => d.date === today && d.minutes > 0);
-  return `${done.join(', ')}.${todayDone ? '' : ' Bugün henüz antrenman yok.'}`;
+  return `${done.join(', ')}.${todayDone ? '' : ' No workout yet today.'}`;
 }
 
 const styles = StyleSheet.create({

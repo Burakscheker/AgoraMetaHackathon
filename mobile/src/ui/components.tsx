@@ -132,7 +132,7 @@ export function Step({ n, title }: { n: string; title: string }) {
   );
 }
 
-/** Small mute line under a screen: "Tıbbi tavsiye değildir." */
+/** Small mute line under a screen: "Not medical advice." */
 export const Disclaimer = ({ children, style }: TextProps) => <Text style={[typo.small, { textAlign: 'center' }, style]}>{children}</Text>;
 
 /** A section: 13px mute heading (with optional right text or link) over its content. */
@@ -170,14 +170,14 @@ export function Section({
   );
 }
 
-/** "‹ Bugün": goes back, or home when there is nothing to go back to. */
+/** "‹ Today": goes back, or home when there is nothing to go back to. */
 export function BackLink({ label, onPress }: { label: string; onPress?: () => void }) {
   const router = useRouter();
   return (
     <Pressable
       onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
       accessibilityRole="button"
-      accessibilityLabel={`Geri dön: ${label}`}
+      accessibilityLabel={`Back to ${label}`}
       hitSlop={8}
       style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
       <Text style={[typo.body, { color: C.mute }]}>‹ {label}</Text>
@@ -333,7 +333,7 @@ export function Button({
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
-  /** What happens on press when the label does not say it ("Paylaşma ekranını açar"). */
+  /** What happens on press when the label does not say it ("Opens the share screen"). */
   accessibilityHint?: string;
 }) {
   const color = variant === 'primary' ? C.white : C.ink;
@@ -432,7 +432,7 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 
 /**
  * Equal-width segments in one bordered bar: the 4-way chart switch (variant "bar") or the
- * Kadın / Erkek, Hafif / Orta / Yüksek choice buttons (variant "buttons").
+ * Female / Male, Light / Moderate / High choice buttons (variant "buttons").
  */
 export function SegmentBar<T extends string | number>({
   options,
@@ -481,7 +481,7 @@ export function Stepper({
   onInc: () => void;
   decDisabled?: boolean;
   incDisabled?: boolean;
-  /** What is being changed, for screen readers: "Mercimek çorbası porsiyonu". */
+  /** What is being changed, for screen readers: "Lentil soup portion". */
   name?: string;
 }) {
   return (
@@ -490,7 +490,7 @@ export function Stepper({
         onPress={onDec}
         disabled={decDisabled}
         accessibilityRole="button"
-        accessibilityLabel={name ? `${name} azalt` : 'Azalt'}
+        accessibilityLabel={name ? `Decrease ${name}` : 'Decrease'}
         style={({ pressed }) => [styles.stepBtn, (pressed || decDisabled) && { opacity: 0.4 }]}>
         <Glyph name="minus" size={18} />
       </Pressable>
@@ -501,7 +501,7 @@ export function Stepper({
         onPress={onInc}
         disabled={incDisabled}
         accessibilityRole="button"
-        accessibilityLabel={name ? `${name} artır` : 'Artır'}
+        accessibilityLabel={name ? `Increase ${name}` : 'Increase'}
         style={({ pressed }) => [styles.stepBtn, (pressed || incDisabled) && { opacity: 0.4 }]}>
         <Glyph name="plus" size={18} />
       </Pressable>
@@ -643,7 +643,7 @@ export function Segments({ filled, total, color = C.ink }: { filled: number; tot
   );
 }
 
-/** Small pill label: "Lider" (yellow), "Normal" / "Sınırda" / "Risk", "Örnek". */
+/** Small pill label: "Leader" (yellow), "Normal" / "Borderline" / "Risk", "Sample". */
 export function Tag({ label, tone = 'soft' }: { label: string; tone?: 'yellow' | 'soft' | 'ink' | 'outline' | 'pale' }) {
   return (
     <View
@@ -663,9 +663,9 @@ export function Tag({ label, tone = 'soft' }: { label: string; tone?: 'yellow' |
 /** Day-over-day change as in the rankings: "+4" on a yellow pill when up, a plain gray "−2" when down. */
 export function DeltaChip({ value, digits = 0, suffix = '' }: { value: number; digits?: number; suffix?: string }) {
   const r = Number(value.toFixed(digits));
-  const text = (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(digits).replace('.', ',') + suffix;
+  const text = (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(digits) + suffix;
   return (
-    <View style={[styles.delta, r > 0 && { backgroundColor: C.yellow }]} accessibilityLabel={r > 0 ? `${text} yukarı` : r < 0 ? `${text} aşağı` : 'değişmedi'}>
+    <View style={[styles.delta, r > 0 && { backgroundColor: C.yellow }]} accessibilityLabel={r > 0 ? `up ${text}` : r < 0 ? `down ${text}` : 'no change'}>
       <Text style={[styles.deltaText, r <= 0 && { color: C.slate }]}>{text}</Text>
     </View>
   );

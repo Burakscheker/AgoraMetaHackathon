@@ -30,7 +30,7 @@ function BotText({ children, style }: { children: ReactNode; style?: StyleProp<T
 
 export function TypingBubble() {
   return (
-    <View style={[styles.bubble, styles.bot]} accessible accessibilityLabel="Yanıt yazılıyor" accessibilityLiveRegion="polite">
+    <View style={[styles.bubble, styles.bot]} accessible accessibilityLabel="Writing a reply" accessibilityLiveRegion="polite">
       <Text style={[styles.text, { color: C.mute }]}>…</Text>
     </View>
   );
@@ -42,13 +42,13 @@ function ConfirmBubble({ message, onAdd, onFix }: { message: ConfirmMessage; onA
   const rows = [
     ...describeEntry(message.entry),
     ...items.map((i) => ({ label: foodName(i), value: `${n0(i.kcal)} kcal` })),
-    ...(meal && items.length > 0 ? [{ label: 'Toplam', value: `${n0(meal.totalKcal)} kcal` }] : []),
+    ...(meal && items.length > 0 ? [{ label: 'Total', value: `${n0(meal.totalKcal)} kcal` }] : []),
   ];
-  // After a partial save (the log added, the meal not) only Ekle is offered again.
+  // After a partial save (the log added, the meal not) only Add is offered again.
   const started = Boolean(message.total || message.mealSaved);
   return (
     <BotBubble wide>
-      <BotText>Bunları bugüne ekleyeyim mi?</BotText>
+      <BotText>Add these to today?</BotText>
       <View style={styles.card}>
         {rows.map((r, i) => (
           <View key={`${i}-${r.label}`} style={[styles.cardRow, i < rows.length - 1 && styles.cardLine]}>
@@ -64,15 +64,15 @@ function ConfirmBubble({ message, onAdd, onFix }: { message: ConfirmMessage; onA
         <Text style={typo.smallMedium}>{message.outcome}</Text>
       ) : (
         <View style={styles.actions}>
-          <Button label="Ekle" size="md" onPress={onAdd} loading={state === 'adding'} style={{ flex: 1 }} accessibilityLabel="Bunları bugüne ekle" />
+          <Button label="Add" size="md" onPress={onAdd} loading={state === 'adding'} style={{ flex: 1 }} accessibilityLabel="Add these to today" />
           <Button
-            label="Düzelt"
+            label="Edit"
             size="md"
             variant="outline"
             onPress={onFix}
             disabled={state === 'adding' || started}
             style={{ flex: 1 }}
-            accessibilityLabel="Notu düzelt"
+            accessibilityLabel="Edit the note"
           />
         </View>
       )}
@@ -86,7 +86,7 @@ function FollowUpBubble({ message, onChoose }: { message: FollowUpMessage; onCho
     <BotBubble wide>
       <View style={{ gap: 2 }}>
         <BotText style={{ fontFamily: F.bold }}>{message.question}</BotText>
-        <BotText>Skorunu daha doğru hesaplamam için tek soru.</BotText>
+        <BotText>One question to make your score more accurate.</BotText>
       </View>
       {message.state === 'answered' ? null : (
         <View style={styles.chips}>
@@ -129,7 +129,7 @@ export function MessageBubble({
       return (
         <BotBubble>
           <BotText>{message.text}</BotText>
-          <Button label="Başlangıç sorularına geç" size="md" onPress={onStart} />
+          <Button label="Go to the starting questions" size="md" onPress={onStart} />
         </BotBubble>
       );
     case 'manual':
@@ -137,7 +137,7 @@ export function MessageBubble({
         <BotBubble>
           <BotText>{message.text}</BotText>
           <Button
-            label={message.target === 'log' ? 'Günlük kaydı aç' : 'Antrenman ekle'}
+            label={message.target === 'log' ? 'Open daily log' : 'Add workout'}
             size="md"
             variant="outline"
             onPress={() => onOpen(message.target)}

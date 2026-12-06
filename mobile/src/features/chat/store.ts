@@ -10,16 +10,16 @@ import type { FollowUpKey } from '@/services/survey';
  * keeps it, a new day or another account starts fresh. Nothing here is saved anywhere.
  */
 
-/** "Bunları bugüne ekleyeyim mi?" with the rows a note would add. */
+/** "Add these to today?" with the rows a note would add. */
 export interface ConfirmMessage {
   id: string;
   kind: 'confirm';
-  /** The note as typed, put back in the input by Düzelt. */
+  /** The note as typed, put back in the input by Edit. */
   note: string;
   entry: LogEntry;
   /** The meal read from the note, or null when it named no food. */
   meal: MealEstimate | null;
-  /** What the server still wants to know about today (sleep, steps…); asked after Ekle so they don't crowd the card. */
+  /** What the server still wants to know about today (sleep, steps…); asked after Add so they don't crowd the card. */
   questions?: string[];
   state: 'open' | 'adding' | 'added' | 'dismissed';
   /** Today's log after this entry was added; set once, so a retry never adds it twice. */

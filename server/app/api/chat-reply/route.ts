@@ -23,7 +23,7 @@ export const POST = route(
       maxTokens: 250,
       messages: [
         { role: "system", content: CHAT_SYSTEM_PROMPT },
-        { role: "user", content: `Mesaj:\n"""\n${redact(text).replace(/"""/g, '"')}\n"""` },
+        { role: "user", content: `Message:\n"""\n${redact(text).replace(/"""/g, '"')}\n"""` },
       ],
     });
     return Response.json({ ...normalizeChat(data), model });

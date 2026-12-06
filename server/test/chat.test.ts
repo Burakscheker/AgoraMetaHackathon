@@ -6,25 +6,25 @@ const out = (change: Partial<ChatModelOutput>): ChatModelOutput => ({ intent: "c
 
 describe("chat replies", () => {
   test("small talk keeps its short reply, tidied", () => {
-    assert.deepEqual(normalizeChat(out({ reply: "  İyiyim,   teşekkürler!\nSen nasılsın? " })), {
+    assert.deepEqual(normalizeChat(out({ reply: "  I'm good,   thanks!\nHow are you? " })), {
       intent: "chat",
       mentionsManual: false,
-      reply: "İyiyim, teşekkürler! Sen nasılsın?",
+      reply: "I'm good, thanks! How are you?",
     });
   });
 
   test("a reply that is not small talk makes the message off topic", () => {
     const offTopic = { intent: "off_topic", mentionsManual: false, reply: null };
     assert.deepEqual(normalizeChat(out({ reply: "```python\nlst[::-1]\n```" })), offTopic, "code fence");
-    assert.deepEqual(normalizeChat(out({ reply: "Şöyle yaparsın: def ters(l): return l[::-1]" })), offTopic, "code");
-    assert.deepEqual(normalizeChat(out({ reply: "Kek için:\n1. Yumurtaları çırp\n2. Unu ekle" })), offTopic, "a numbered recipe");
+    assert.deepEqual(normalizeChat(out({ reply: "Here you go: def rev(l): return l[::-1]" })), offTopic, "code");
+    assert.deepEqual(normalizeChat(out({ reply: "For the cake:\n1. Whisk the eggs\n2. Add the flour" })), offTopic, "a numbered recipe");
     assert.deepEqual(normalizeChat(out({ reply: "a".repeat(MAX_REPLY_CHARS + 1) })), offTopic, "too long");
     assert.deepEqual(normalizeChat(out({ reply: "   " })), offTopic, "empty");
   });
 
   test("other intents never carry a reply", () => {
     for (const intent of ["food", "manual", "exercise", "score", "medical", "off_topic"] as const) {
-      assert.equal(normalizeChat(out({ intent, reply: "Tarif: un, şeker, yumurta…" })).reply, null, intent);
+      assert.equal(normalizeChat(out({ intent, reply: "Recipe: flour, sugar, eggs…" })).reply, null, intent);
     }
   });
 

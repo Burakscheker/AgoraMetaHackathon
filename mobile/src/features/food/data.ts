@@ -15,16 +15,16 @@ export function mealTime(m: Pick<MealDoc, 'createdAt'>): Date {
   return m.createdAt?.toDate?.() ?? new Date();
 }
 
-/** The day's three slots, in order. `addLabel` is what the "+ Ekle" button says to a screen reader. */
+/** The day's three slots, in order. `addLabel` is what the "+ Add" button says to a screen reader. */
 export const SLOTS = [
-  { id: 'breakfast', label: 'Kahvaltı', addLabel: 'Kahvaltı ekle' },
-  { id: 'lunch', label: 'Öğle', addLabel: 'Öğle yemeği ekle' },
-  { id: 'dinner', label: 'Akşam', addLabel: 'Akşam yemeği ekle' },
+  { id: 'breakfast', label: 'Breakfast', addLabel: 'Add breakfast' },
+  { id: 'lunch', label: 'Lunch', addLabel: 'Add lunch' },
+  { id: 'dinner', label: 'Dinner', addLabel: 'Add dinner' },
 ] as const;
 
 export type Slot = (typeof SLOTS)[number];
 
-/** Kahvaltı before 11:00, Öğle from 11:00 to 16:00, Akşam from 16:00. */
+/** Breakfast before 11:00, lunch from 11:00 to 16:00, dinner from 16:00. */
 export function slotOf(time: Date): Slot['id'] {
   const h = time.getHours();
   return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : 'dinner';
@@ -44,7 +44,7 @@ export function favoriteMeals(meals: readonly WithId<MealDoc>[], max = 4): Favor
   for (const meal of meals) {
     if (!meal.items?.length) continue;
     const key = meal.items
-      .map((i) => dishName(i.name).toLocaleLowerCase('tr'))
+      .map((i) => dishName(i.name).toLowerCase())
       .sort()
       .join('|');
     const at = mealTime(meal).getTime();
