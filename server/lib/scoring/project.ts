@@ -50,7 +50,7 @@ export function leverEffect(days: readonly DayInput[], lever: Lever, targets: Ta
       case "sleep":
         return d.sleep ? (c.sleep?.hours ?? 0) - d.sleep.hours : null;
       case "steps":
-        return d.activity ? (c.activity?.steps ?? 0) - d.activity.steps : null;
+        return d.activity?.steps !== undefined ? (c.activity?.steps ?? 0) - d.activity.steps : null;
       case "water":
         return d.waterMl !== undefined ? (c.waterMl ?? 0) - d.waterMl : null;
       case "smoke_less":
