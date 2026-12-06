@@ -38,7 +38,8 @@ function ToggleRow({
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={`${title}. ${subtitle}`}
-      accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      aria-disabled={disabled}
       style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && { opacity: 0.6 }]}>
       <View style={styles.grow}>
         <Text style={typo.body}>{title}</Text>
@@ -155,7 +156,7 @@ export default function SettingsScreen() {
             onPress={() => setPrivacyOpen((o) => !o)}
             accessibilityRole="button"
             accessibilityLabel="What your friends see: score, streak and badges"
-            accessibilityState={{ expanded: privacyOpen }}
+            aria-expanded={privacyOpen}
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
             <View style={styles.grow}>
               <Text style={typo.body}>What your friends see</Text>

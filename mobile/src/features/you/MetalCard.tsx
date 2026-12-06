@@ -211,7 +211,13 @@ export function MetalCard({ score, delta, name, onPress }: { score: number | nul
       accessibilityRole="button"
       accessibilityLabel={describe(score, band, change)}
       style={({ pressed }) => [styles.shadow, pressed && { opacity: 0.85 }]}>
-      <View style={styles.card} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      <View
+        style={styles.card}
+        onLayout={(e) => {
+          // A hidden tab reports 0 × 0 on the web; keep the last real size so the 1px inset ring never gets a negative size.
+          const { width, height } = e.nativeEvent.layout;
+          if (width > 1 && height > 1) setSize({ w: width, h: height });
+        }}>
         {size ? <Surface w={size.w} h={size.h} /> : null}
         <View style={styles.inner}>
           <View style={styles.top}>

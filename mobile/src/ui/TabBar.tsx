@@ -57,7 +57,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
               onPress={onPress}
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
               accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
+              aria-selected={active}
               accessibilityLabel={tab.label}
               style={({ pressed }) => [styles.item, active && styles.itemActive, pressed && !active && { opacity: 0.6 }]}>
               {tab.icon ? (

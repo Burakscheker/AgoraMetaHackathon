@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { researchUnknownFoods } from "@/lib/foods/agent";
 import { buildMealEstimate, MealModelSchema } from "@/lib/foods/meal";
-import { ApiError, LLM_LIMIT, parseBody, preflight, route } from "@/lib/http";
+import { ApiError, LLM_LIMIT, methodNotAllowed, parseBody, preflight, route } from "@/lib/http";
 import { MEAL_SYSTEM_PROMPT } from "@/lib/llm/prompts";
 import { completeStructured } from "@/lib/llm/structured";
 import { isJpeg, stripJpegMetadata } from "@/lib/media/jpeg";
@@ -55,3 +55,6 @@ export const POST = route(
 );
 
 export const OPTIONS = preflight;
+
+const other = methodNotAllowed("POST");
+export { other as GET, other as PUT, other as PATCH, other as DELETE };

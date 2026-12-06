@@ -233,7 +233,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
 
   return (
     <Screen gap={S.lg} contentStyle={{ paddingTop: S.md }} footer={footer}>
-      {photo ? <BackLink label="Retake" onPress={retake} /> : <BackLink label="Back" />}
+      {photo ? <BackLink label="Retake" onPress={retake} accessibilityLabel="Retake the photo" /> : <BackLink label="Back" />}
       <Row gap={S.sm}>
         <H2>Meal estimate</H2>
         {sample ? (

@@ -62,3 +62,12 @@ export function shortName(name: string): string {
 export function firstName(name: string): string {
   return name.replace(/·.*$/, '').trim().split(/\s+/)[0] || name;
 }
+
+/**
+ * A typed decimal: "70.5" or "70,5" → 70.5. Anything else (empty, "1e2", "0x50", "-3", " 7 kg") → NaN,
+ * because Number() alone would read hex and exponent forms as numbers.
+ */
+export function parseDecimal(text: string): number {
+  const t = text.trim();
+  return /^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN;
+}

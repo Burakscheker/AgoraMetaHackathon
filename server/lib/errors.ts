@@ -1,4 +1,4 @@
-/** Error body every route returns: a Turkish message the app can show, and a stable code. */
+/** Error body every route returns: an English message the app can show, and a stable code. */
 export interface ErrorBody {
   error: string;
   code: string;

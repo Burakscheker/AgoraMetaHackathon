@@ -171,13 +171,14 @@ export function Section({
 }
 
 /** "‹ Today": goes back, or home when there is nothing to go back to. */
-export function BackLink({ label, onPress }: { label: string; onPress?: () => void }) {
+export function BackLink({ label, onPress, accessibilityLabel }: { label: string; onPress?: () => void; accessibilityLabel?: string }) {
   const router = useRouter();
   return (
     <Pressable
       onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
       accessibilityRole="button"
-      accessibilityLabel={`Back to ${label}`}
+      // "Back to Food" names the place; a plain "Back" must not become "Back to Back".
+      accessibilityLabel={accessibilityLabel ?? (label === 'Back' ? 'Back' : `Back to ${label}`)}
       hitSlop={8}
       style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
       <Text style={[typo.body, { color: C.mute }]}>‹ {label}</Text>
@@ -344,7 +345,8 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
+      aria-disabled={Boolean(disabled || loading)}
+      aria-busy={Boolean(loading)}
       style={({ pressed }) => [
         styles.button,
         size === 'md' && styles.buttonMd,
@@ -368,6 +370,12 @@ export function Button({
     </Pressable>
   );
 }
+
+/**
+ * The "on" state of a toggle-style button. React Native Web 0.21 drops accessibilityState, so state
+ * goes through aria-* props: native reads aria-selected; on the web a button's state is aria-pressed.
+ */
+export const pressedState = (on: boolean) => (Platform.OS === 'web' ? ({ 'aria-pressed': on } as object) : { 'aria-selected': on });
 
 /** Primary button (older screens). */
 export function Pill({ label, onPress, disabled, loading, style }: { label: string; onPress: () => void; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -404,7 +412,8 @@ export function Chip({
       hitSlop={small ? 4 : undefined}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected: Boolean(active), disabled: Boolean(disabled) }}
+      aria-disabled={Boolean(disabled)}
+      {...pressedState(Boolean(active))}
       style={({ pressed }) => [styles.chip, small && styles.chipSmall, active && styles.chipActive, (pressed || disabled) && { opacity: 0.6 }, style]}>
       {icon ? <Glyph name={icon} size={small ? 16 : 18} color={active ? C.white : C.ink} /> : null}
       <Text style={[small ? typo.smallMedium : typo.body, { color: active ? C.white : C.ink }, small && active && { fontFamily: F.semibold }]} numberOfLines={1}>
@@ -447,15 +456,15 @@ export function SegmentBar<T extends string | number>({
 }) {
   const bar = variant === 'bar';
   return (
-    <View style={bar ? styles.segBar : styles.segButtons} accessibilityRole="tablist">
+    <View style={bar ? styles.segBar : styles.segButtons} accessibilityRole={bar ? 'tablist' : 'radiogroup'}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable
             key={String(o.value)}
             onPress={() => onChange(o.value)}
-            accessibilityRole={bar ? 'tab' : 'button'}
-            accessibilityState={{ selected: on }}
+            accessibilityRole={bar ? 'tab' : 'radio'}
+            {...(bar ? { 'aria-selected': on } : { 'aria-checked': on })}
             style={({ pressed }) => [bar ? styles.segItem : styles.segButton, on && styles.segOn, pressed && !on && { opacity: 0.6 }]}>
             <Text style={[typo.body, { color: on ? C.white : C.ink, fontFamily: on || !bar ? F.semibold : F.medium }]} numberOfLines={1}>
               {o.label}

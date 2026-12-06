@@ -49,7 +49,8 @@ function ScoreRow({ title, subtitle, text, onPress, disabled, last }: { title: s
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
-        accessibilityState={unfolds ? { expanded: open, disabled } : { disabled }}
+        aria-expanded={unfolds ? open : undefined}
+        aria-disabled={disabled}
         style={({ pressed }) => [styles.scoreHead, (pressed || disabled) && { opacity: 0.6 }]}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={typo.body}>{title}</Text>

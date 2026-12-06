@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from '
 
 import { logWeight } from '@/data/weights';
 import { friendlyError } from '@/lib/errors';
+import { parseDecimal } from '@/lib/format';
 import { Button, Field, H3, Row } from '@/ui/components';
 import { C, PAD, RADIUS, S, typo } from '@/ui/theme';
 
@@ -37,8 +38,8 @@ export function WeightModal({
   async function save() {
     // The keyboard's return key can fire again while the first save is still running.
     if (saving) return;
-    const kg = Number(text.trim().replace(',', '.'));
-    if (!text.trim() || !Number.isFinite(kg) || kg < MIN_KG || kg > MAX_KG) {
+    const kg = parseDecimal(text);
+    if (!Number.isFinite(kg) || kg < MIN_KG || kg > MAX_KG) {
       setError(`Enter a value between ${MIN_KG} and ${MAX_KG} kg.`);
       return;
     }
