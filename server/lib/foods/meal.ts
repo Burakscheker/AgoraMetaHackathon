@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FOOD_BY_ID, NUTRIENTS, UNITS, type Food, type Nutrients, type UnitId } from "./data.ts";
+import { FOOD_BY_ID, NUTRIENTS, TURKISH_UNIT_LABELS, UNIT_PLURALS, UNITS, type Food, type Nutrients, type UnitId } from "./data.ts";
 
 export const CONFIDENCE = ["low", "medium", "high"] as const;
 export type Confidence = (typeof CONFIDENCE)[number];
@@ -9,14 +9,14 @@ export const MealModelSchema = z.object({
   items: z
     .array(
       z.object({
-        foodId: z.string().nullable().describe("Listedeki id; listede karşılığı yoksa null"),
-        name: z.string().describe("Kısa Türkçe ad"),
-        unit: z.string().describe("Bu yiyeceğin listedeki birimlerinden biri ya da gram"),
-        amount: z.number().describe("Birim sayısı (ör. 0.5, 1, 2) ya da gram"),
-        confidence: z.enum(CONFIDENCE).describe("Tanıma ve porsiyon tahmininden ne kadar eminsin"),
+        foodId: z.string().nullable().describe("An id from the list, or null when the list has no match"),
+        name: z.string().describe("Short English name"),
+        unit: z.string().describe("One of this food's units in the list, or gram"),
+        amount: z.number().describe("Number of units (e.g. 0.5, 1, 2), or grams"),
+        confidence: z.enum(CONFIDENCE).describe("How sure you are of the food and the portion"),
       }),
     )
-    .describe("Fotoğrafta görülen her yiyecek ve içecek; hiç yoksa boş liste"),
+    .describe("Every food and drink seen; an empty list if there are none"),
 });
 export type MealModelOutput = z.infer<typeof MealModelSchema>;
 
@@ -50,7 +50,9 @@ const RANK: Record<Confidence, number> = { low: 0, medium: 1, high: 2 };
 const ascii = (s: string) =>
   s
     .trim()
-    .toLocaleLowerCase("tr")
+    .toLowerCase()
+    // "İ".toLowerCase() leaves a combining dot after the i.
+    .replace(/̇/g, "")
     .replace(/ş/g, "s")
     .replace(/ı/g, "i")
     .replace(/ğ/g, "g")
@@ -72,16 +74,36 @@ export const foodKey = (name: string) =>
  */
 export interface ResolvedFood {
   food: Food;
-  /** Where the values come from: "Open Food Facts", a site's name or "yemek tablosu". */
+  /** Where the values come from: "Open Food Facts", a site's name or "food table". */
   source: string;
 }
 
-/** Unit ids and their Turkish labels, plus the usual ways a model writes grams. */
+/**
+ * Unit ids, their English labels (one and many) and the old Turkish ones, plus the usual ways a model
+ * writes grams and spoons.
+ */
 const UNIT_ALIASES = new Map<string, UnitId>([
   ...(Object.keys(UNITS) as UnitId[]).map((id) => [id, id] as const),
+  ...(Object.entries(TURKISH_UNIT_LABELS) as [UnitId, string][]).map(([id, label]) => [ascii(label), id] as const),
   ...(Object.entries(UNITS) as [UnitId, string][]).map(([id, label]) => [ascii(label), id] as const),
+  ...(Object.entries(UNIT_PLURALS) as [UnitId, string][]).map(([id, label]) => [ascii(label), id] as const),
   ["gr", "gram"],
+  ["grams", "gram"],
   ["ml", "gram"],
+  ["serving", "porsiyon"],
+  ["servings", "porsiyon"],
+  ["plate", "porsiyon"],
+  ["plates", "porsiyon"],
+  ["tablespoon", "yemek_kasigi"],
+  ["tablespoons", "yemek_kasigi"],
+  ["teaspoon", "tatli_kasigi"],
+  ["teaspoons", "tatli_kasigi"],
+  ["mug", "bardak"],
+  ["mugs", "bardak"],
+  ["package", "paket"],
+  ["packages", "paket"],
+  ["bar", "paket"],
+  ["bars", "paket"],
 ]);
 
 export function toUnitId(unit: string): UnitId | undefined {
@@ -107,8 +129,9 @@ export function nutritionFor(food: Food, unit: UnitId, amount: number): { grams:
   return out;
 }
 
-const formatAmount = (amount: number, unit: UnitId) =>
-  unit === "gram" ? `${amount} g` : `${String(amount).replace(".", ",")} ${UNITS[unit]}`;
+/** "1 bowl (250 g)", "2 slices (60 g)", "150 g": the portion part of an item's name. */
+const formatAmount = (amount: number, unit: UnitId, grams: number) =>
+  unit === "gram" ? `${amount} g` : `${amount} ${amount > 1 ? UNIT_PLURALS[unit] : UNITS[unit]} (${grams} g)`;
 
 /** Picks the table does not know: what the calorie agent is asked to look up. */
 export const unknownPicks = (raw: MealModelOutput) =>
@@ -165,7 +188,8 @@ export function buildMealEstimate(
     }
     const clamped = clampAmount(unit, amount);
     if (clamped !== amount) adjusted = true;
-    items.push({ name: `${food.name}, ${formatAmount(clamped, unit)}`, foodId: food.id, amount: clamped, unit, confidence, ...nutritionFor(food, unit, clamped) });
+    const values = nutritionFor(food, unit, clamped);
+    items.push({ name: `${food.name}, ${formatAmount(clamped, unit, values.grams)}`, foodId: food.id, amount: clamped, unit, confidence, ...values });
   }
 
   const totals = {} as Totals;
@@ -175,10 +199,10 @@ export function buildMealEstimate(
 
   const notes: string[] = [];
   if (items.length === 0 && unknown.length === 0)
-    notes.push(source === "photo" ? "Fotoğrafta yiyecek ya da içecek bulunamadı." : "Yazdığında yiyecek ya da içecek bulunamadı.");
-  if (looked.length > 0) notes.push(`Tabloda yoktu, internetten bulundu: ${looked.join(", ")}. Değerleri kontrol et.`);
-  if (unknown.length > 0) notes.push(`Listede bulunamadı: ${unknown.join(", ")}. Bunları elle ekleyebilirsin.`);
-  if (adjusted) notes.push("Bazı porsiyonlar varsayılan ölçüye çevrildi; onaylamadan önce kontrol et.");
+    notes.push(source === "photo" ? "No food or drink found in the photo." : "No food or drink found in what you wrote.");
+  if (looked.length > 0) notes.push(`Not in the table, found online: ${looked.join(", ")}. Check the values.`);
+  if (unknown.length > 0) notes.push(`Not found in the list: ${unknown.join(", ")}. You can add them by hand.`);
+  if (adjusted) notes.push("Some portions were set to the default size; check them before you confirm.");
 
   const lowest = items.reduce<Confidence>((low, i) => (RANK[i.confidence] < RANK[low] ? i.confidence : low), "high");
   const confidence: Confidence = items.length === 0 || unknown.length > 0 ? "low" : lowest;

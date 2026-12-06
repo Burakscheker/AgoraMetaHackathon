@@ -6,13 +6,13 @@ Meta Hackathon 2026 · Case A2, Health and wellbeing. A habit score, not a diagn
 
 HealthOps is a mobile app (iOS, Android and web, built with Expo) on Firebase, with a small API server that holds the scoring engine and the model calls:
 
-- **Skor:** the score, its two-week trend, today's status and the last day's breakdown.
-- **Öğün:** photograph a meal or a drink; the server recognizes the foods and takes the nutrition from a food table.
-- **Akış:** the app's own social feed. Post, like.
-- **Profil:** badges, sleep log, leaderboard (ranked by health score).
-- **Günü kapat:** describe your day in your own words; the server reads it, adds the day's meals and last night's sleep, and scores the day.
+- **Score:** the score, its two-week trend, today's status and the last day's breakdown.
+- **Meal:** photograph a meal or a drink; the server recognizes the foods and takes the nutrition from a food table.
+- **Feed:** the app's own social feed. Post, like.
+- **Profile:** badges, sleep log, leaderboard (ranked by health score).
+- **Close the day:** describe your day in your own words; the server reads it, adds the day's meals and last night's sleep, and scores the day.
 
-The app's interface is in Turkish.
+The app's interface is in English.
 
 ## Run the mobile app
 
@@ -29,7 +29,7 @@ Scan the QR code with the camera (iOS) or the Expo Go app (Android). Press `w` i
 
 - **The phone does not connect** (common on university and event Wi-Fi, which isolates devices): run `npx expo login` once (free Expo account), then `npx expo start --tunnel`.
 - **You changed `.env`**: restart with `npx expo start -c`. Expo reads it only at start.
-- **"Demo ile dene"** on the sign-in screen opens an anonymous account with two weeks of nights and closed days, scored by the server, so the home screen opens with a score and a trend. Today stays open for a live check-in. It needs the server running.
+- **"Try the demo"** on the sign-in screen opens an anonymous account with two weeks of nights and closed days, scored by the server, so the home screen opens with a score and a trend. Today stays open for a live check-in. It needs the server running.
 
 ## Firebase setup
 
@@ -60,7 +60,7 @@ mobile/
   src/app/          screens (Expo Router): sign-in, sign-up, (tabs)/index|snap|feed|me, health/setup, health/checkin, post/new, night/new, leaderboard
   src/data/         Firestore access per collection; types.ts is the data contract
   src/services/     health.ts (score), ai.ts (meal photo), scoring.ts (XP, badges), media.ts (photos), api.ts (server calls)
-  src/lib/          Firebase init, auth, Turkish formatting
+  src/lib/          Firebase init, auth, en-US formatting
   src/ui/           theme, components, SVG charts
   test/             security-rule checks against the emulators
 server/             Next.js API: scoring engine, meal photos, daily notes
@@ -92,8 +92,8 @@ Types: [`mobile/src/data/types.ts`](mobile/src/data/types.ts). Clock times are h
 - `POST /api/meal-text`: the same for a typed meal.
 - **Calorie agent** (`lib/foods/agent.ts`): foods the table lacks (branded snacks, chain-restaurant items) are looked up by a model with tools: Groq's built-in web search, Open Food Facts and a calculator. The code then checks every value it returns (physical limits, energy against macros, single-unit weight) before it reaches the meal; whatever fails stays "not in the list".
 - `POST /api/log-parse`: a free-text daily note to sleep, activity, water, tobacco and alcohol, with personal identifiers masked first.
-- `POST /api/score/project`: the score projection behind the app's "Böyle devam edersen" screen (from the HealthOps demo's two-futures idea, rebuilt on the health score). It runs the real engine forward over days drawn from the person's recent closed days, with and without one change of habit, and returns only score ranges (10th to 90th percentile).
-- `POST /api/chat-reply`: sorts a chat message into a meal, a manual entry (sleep, water, steps, tobacco, alcohol are entered by hand on the app's Günlük kayıt screen), exercise, a score question, small talk, a medical question or off topic. The model writes a reply only for small talk, two sentences at most; recipes, code and anything else off topic get the app's fixed refusal.
+- `POST /api/score/project`: the score projection behind the app's "If you keep this up" screen (from the HealthOps demo's two-futures idea, rebuilt on the health score). It runs the real engine forward over days drawn from the person's recent closed days, with and without one change of habit, and returns only score ranges (10th to 90th percentile).
+- `POST /api/chat-reply`: sorts a chat message into a meal, a manual entry (sleep, water, steps, tobacco, alcohol are entered by hand on the app's Daily log screen), exercise, a score question, small talk, a medical question or off topic. The model writes a reply only for small talk, two sentences at most; recipes, code and anything else off topic get the app's fixed refusal.
 - `POST /api/score/initial` and `POST /api/score/day`: the health score engine in `lib/scoring`. The sign-up survey (body, tobacco, six lifestyle questions) gives the starting score out of 1000; each daily check-in (a free-text note read by `/api/log-parse`, plus the day's photographed meals and last night's sleep) gives a day score, and the overall score moves 7% of the way towards it. The weights stay on the server; only scores leave it.
 
 ```bash

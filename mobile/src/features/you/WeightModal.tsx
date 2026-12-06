@@ -9,7 +9,7 @@ import { C, PAD, RADIUS, S, typo } from '@/ui/theme';
 const MIN_KG = 35;
 const MAX_KG = 250;
 
-/** "Bugünkü kilonu gir": one number in kg, saved as today's weigh-in. */
+/** "Log today's weight": one number in kg, saved as today's weigh-in. */
 export function WeightModal({
   visible,
   uid,
@@ -39,7 +39,7 @@ export function WeightModal({
     if (saving) return;
     const kg = Number(text.trim().replace(',', '.'));
     if (!text.trim() || !Number.isFinite(kg) || kg < MIN_KG || kg > MAX_KG) {
-      setError(`${MIN_KG} ile ${MAX_KG} kg arasında bir değer gir.`);
+      setError(`Enter a value between ${MIN_KG} and ${MAX_KG} kg.`);
       return;
     }
     setError(null);
@@ -58,11 +58,11 @@ export function WeightModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
       <KeyboardAvoidingView behavior="padding" style={styles.wrap}>
-        <Pressable style={styles.scrim} onPress={close} accessibilityRole="button" accessibilityLabel="Kapat" />
+        <Pressable style={styles.scrim} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={styles.sheet} accessibilityViewIsModal>
-          <H3>Bugünkü kilon</H3>
+          <H3>Today’s weight</H3>
           <Field
-            label="Kilo"
+            label="Weight"
             suffix="kg"
             value={text}
             onChangeText={setText}
@@ -78,8 +78,8 @@ export function WeightModal({
             </Text>
           ) : null}
           <Row gap={S.sm}>
-            <Button label="Vazgeç" variant="outline" onPress={close} disabled={saving} style={{ flex: 1 }} />
-            <Button label="Kaydet" onPress={() => void save()} loading={saving} style={{ flex: 1 }} />
+            <Button label="Cancel" variant="outline" onPress={close} disabled={saving} style={{ flex: 1 }} />
+            <Button label="Save" onPress={() => void save()} loading={saving} style={{ flex: 1 }} />
           </Row>
         </View>
       </KeyboardAvoidingView>

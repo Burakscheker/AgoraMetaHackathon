@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FOOD_BY_ID, FOODS, NUTRIENTS, type Food, type Nutrients } from "./data.ts";
+import { FOOD_BY_ID, FOODS, NUTRIENTS, UNITS, type Food, type Nutrients } from "./data.ts";
 import { foodKey, toUnitId, type ResolvedFood } from "./meal.ts";
 
 /**
@@ -9,29 +9,29 @@ import { foodKey, toUnitId, type ResolvedFood } from "./meal.ts";
 
 /** What the agent hands back for each food it was asked about. Values are per 100 g (drinks per 100 ml). */
 export const AgentFoodSchema = z.object({
-  query: z.string().describe("Sana verilen ad, aynen"),
-  found: z.boolean().describe("Güvenilir kaynakta bulduysan true; yoksa false ve sayılar 0"),
-  tableFoodId: z.string().nullable().describe("Tablodaki aynı yiyeceğin id'si ya da null"),
-  name: z.string().describe("Kısa ad, markalıysa markasıyla"),
-  unit: z.string().describe("adet, paket, porsiyon, dilim, bardak, kutu, şişe…"),
-  gramsPerUnit: z.number().describe("TEK birimin gramı (içecekte ml)"),
+  query: z.string().describe("The name you were given, unchanged"),
+  found: z.boolean().describe("true if you found it in a reliable source; otherwise false and the numbers 0"),
+  tableFoodId: z.string().nullable().describe("The id of the same food in the table, or null"),
+  name: z.string().describe("Short English name, with the brand if it has one"),
+  unit: z.string().describe("piece, pack, portion, slice, glass, can, bottle…"),
+  gramsPerUnit: z.number().describe("Grams in ONE unit (ml for drinks)"),
   kcal: z.number(),
   protein: z.number(),
   carbs: z.number(),
-  freeSugar: z.number().describe("Eklenmiş şeker; tatlı ve gazlı içecekte toplam şeker, süt ve meyvede 0"),
+  freeSugar: z.number().describe("Added sugar; total sugar for sweets and soft drinks, 0 for milk and fruit"),
   fat: z.number(),
   satFat: z.number(),
   fiber: z.number(),
   salt: z.number(),
   alcohol: z.boolean(),
-  source: z.string().describe("Open Food Facts, site adı ya da yemek tablosu"),
+  source: z.string().describe("Open Food Facts, the site's name, or food table"),
 });
 export type AgentFood = z.infer<typeof AgentFoodSchema>;
 
 export const AgentAnswerSchema = z.object({ foods: z.array(AgentFoodSchema) });
 export type AgentAnswer = z.infer<typeof AgentAnswerSchema>;
 
-/** First letters of a word, so "çorba" and "çorbası" meet. */
+/** First letters of a word, so "potato" and "potatoes" meet. */
 const stem = (word: string) => word.slice(0, Math.max(4, word.length - 2));
 
 /**
@@ -54,14 +54,14 @@ export function searchFoodTable(query: string, limit = 5) {
     .map(({ food }) => ({
       id: food.id,
       name: food.name,
-      units: food.units.map(([u, g]) => `${u}=${g}g`).join(", "),
+      units: food.units.map(([u, g]) => `${UNITS[u]}=${g}g`).join(", "),
       per100g: { kcal: food.per100.kcal, protein: food.per100.protein, carbs: food.per100.carbs, fat: food.per100.fat },
     }));
 }
 
 /** + − × ÷ and parentheses over decimal numbers (a decimal comma is fine). Anything else throws. */
 export function calculate(expression: string): number {
-  if (expression.length > 200) throw new Error("İfade çok uzun.");
+  if (expression.length > 200) throw new Error("Expression too long.");
   const src = expression.replace(/,/g, ".").replace(/×/g, "*").replace(/÷/g, "/");
   let i = 0;
   const peek = () => {
@@ -81,7 +81,7 @@ export function calculate(expression: string): number {
     for (let c = peek(); c === "*" || c === "/"; c = peek()) {
       i++;
       const next = unary();
-      if (c === "/" && next === 0) throw new Error("Sıfıra bölme.");
+      if (c === "/" && next === 0) throw new Error("Division by zero.");
       v = c === "*" ? v * next : v / next;
     }
     return v;
@@ -95,18 +95,18 @@ export function calculate(expression: string): number {
     if (c === "(") {
       i++;
       const v = sum();
-      if (peek() !== ")") throw new Error("Parantez kapanmamış.");
+      if (peek() !== ")") throw new Error("Unclosed parenthesis.");
       i++;
       return v;
     }
     const m = /^\d+(?:\.\d+)?/.exec(src.slice(i));
-    if (!m) throw new Error(`Beklenmeyen karakter: ${src[i] ?? "ifade bitti"}`);
+    if (!m) throw new Error(`Unexpected character: ${src[i] ?? "end of expression"}`);
     i += m[0].length;
     return Number(m[0]);
   };
   const value = sum();
-  if (peek() !== undefined) throw new Error(`Beklenmeyen karakter: ${src[i]}`);
-  if (!Number.isFinite(value)) throw new Error("Sonuç bir sayı değil.");
+  if (peek() !== undefined) throw new Error(`Unexpected character: ${src[i]}`);
+  if (!Number.isFinite(value)) throw new Error("The result is not a number.");
   return value;
 }
 
@@ -139,7 +139,7 @@ export function toResolvedFood(f: AgentFood): ResolvedFood | null {
     const id = f.tableFoodId.trim();
     const food = FOOD_BY_ID.get(id);
     // Only a table food the name search also finds: the model once called a Big Mac lahmacun.
-    if (food && searchFoodTable(f.query, 10).some((r) => r.id === id)) return { food, source: "yemek tablosu" };
+    if (food && searchFoodTable(f.query, 10).some((r) => r.id === id)) return { food, source: "food table" };
   }
   const per100 = {} as Nutrients;
   for (const n of NUTRIENTS) {
@@ -156,7 +156,7 @@ export function toResolvedFood(f: AgentFood): ResolvedFood | null {
   }
   if (!(f.gramsPerUnit >= 1 && f.gramsPerUnit <= 2000)) return null;
   // One unit is one bar, can or plate: past these it is a multipack's or a box's weight, or a guess
-  // (a model once gave a chocolate bar a 200 g "porsiyon").
+  // (a model once gave a chocolate bar a 200 g "portion").
   if ((f.gramsPerUnit * per100.kcal) / 100 > MAX_UNIT_KCAL) return null;
   if (per100.kcal >= DENSE_KCAL && f.gramsPerUnit > MAX_DENSE_UNIT_G) return null;
   const unit = toUnitId(f.unit);

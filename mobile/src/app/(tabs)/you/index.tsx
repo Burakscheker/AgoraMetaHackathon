@@ -22,20 +22,23 @@ import { Button, ListCard, ListRow, Notice, ProgressBar, Row, Screen, Section, S
 import { Glyph } from '@/ui/icons';
 import { C, PAD, S, typo } from '@/ui/theme';
 
-/** Sleep and steps for "Son kayıtların": today's chat notes when they have either, or else the last closed day. */
+/** Sleep and steps for "Latest logs": today's chat notes when they have either, or else the last closed day. */
 function latestRecords(entry: LogEntry, days: readonly DayDoc[], today: string): { date: string; sleep?: number; steps?: number } | null {
   if (entry.sleep || entry.steps !== undefined) return { date: today, sleep: entry.sleep?.hours, steps: entry.steps };
   const last = days[days.length - 1];
   return last ? { date: last.date, sleep: last.input?.sleep?.hours, steps: last.input?.activity?.steps } : null;
 }
 
+/** 1 → "1 day", 5 → "5 days". */
+const dayCount = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
 function dayLabel(date: string, today: string): string {
-  if (date === today) return 'Bugün';
-  if (date === daysAgo(1, fromIso(today))) return 'Dün';
+  if (date === today) return 'Today';
+  if (date === daysAgo(1, fromIso(today))) return 'Yesterday';
   return dayMonth(date);
 }
 
-/** A row of the "Skorun" card: opens a screen, or with `text` unfolds an answer the chat also gives. */
+/** A row of the "Your score" card: opens a screen, or with `text` unfolds an answer the chat also gives. */
 function ScoreRow({ title, subtitle, text, onPress, disabled, last }: { title: string; subtitle?: string; text?: string; onPress?: () => void; disabled?: boolean; last?: boolean }) {
   const [open, setOpen] = useState(false);
   const unfolds = text !== undefined;
@@ -59,7 +62,7 @@ function ScoreRow({ title, subtitle, text, onPress, disabled, last }: { title: s
   );
 }
 
-/** "Uyku  7 sa 30 dk / 8 sa" over a bar; a missing value says where to add it and opens the daily log. */
+/** "Sleep  7 h 30 min / 8 h" over a bar; a missing value says where to add it and opens the daily log. */
 function RecordRow({
   label,
   value,
@@ -89,7 +92,7 @@ function RecordRow({
   );
   if (loading) {
     return (
-      <View style={[styles.record, !last && styles.recordLine]} accessible accessibilityLabel={`${label}: yükleniyor`}>
+      <View style={[styles.record, !last && styles.recordLine]} accessible accessibilityLabel={`${label}: loading`}>
         {head}
       </View>
     );
@@ -99,10 +102,10 @@ function RecordRow({
       <Pressable
         onPress={() => router.push('/log')}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: kayıt yok. Günlük kayıttan girebilirsin`}
+        accessibilityLabel={`${label}: nothing logged. You can enter it in the Daily log`}
         style={({ pressed }) => [styles.record, !last && styles.recordLine, pressed && { opacity: 0.6 }]}>
         {head}
-        <Text style={typo.small}>Günlük kayıttan girebilirsin</Text>
+        <Text style={typo.small}>You can enter it in the Daily log</Text>
       </Pressable>
     );
   }
@@ -145,14 +148,14 @@ export default function YouScreen() {
     <Screen>
       <View style={styles.header}>
         <Text style={typo.bodySemibold} accessibilityRole="header">
-          Bugün
+          Today
         </Text>
         <View style={styles.headerRight}>
           <Text style={typo.small}>{longDate(fromIso(today))}</Text>
           <Pressable
             onPress={() => router.push('/you/settings')}
             accessibilityRole="button"
-            accessibilityLabel="Profil ve ayarlar"
+            accessibilityLabel="Profile and settings"
             style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]}>
             <Glyph name="sliders" size={22} />
           </Pressable>
@@ -163,30 +166,30 @@ export default function YouScreen() {
 
       <Row gap={S.sm} style={{ alignItems: 'stretch' }}>
         <Tile
-          label="Sıralama"
-          value={rank ? `${rank}.` : '—'}
+          label="Rank"
+          value={rank ? `#${rank}` : '—'}
           unit={rank ? ` / ${ranking.rows.length}` : undefined}
           onPress={() => router.push('/friends')}
-          accessibilityLabel={rank ? `Sıralama: ${ranking.rows.length} kişide ${rank}.${withSamples ? ' Örnek arkadaşlar dahil.' : ''}` : 'Sıralama'}>
-          {withSamples ? <Tag label="Örnek" /> : <View style={styles.barSpace} />}
+          accessibilityLabel={rank ? `Rank: ${rank} of ${ranking.rows.length}.${withSamples ? ' Includes sample friends.' : ''}` : 'Rank'}>
+          {withSamples ? <Tag label="Sample" /> : <View style={styles.barSpace} />}
         </Tile>
         <Tile
-          label="Kayıt serisi"
-          value={streak === null ? '—' : `${streak} gün`}
+          label="Streak"
+          value={streak === null ? '—' : dayCount(streak)}
           onPress={() => router.push('/you/badges')}
           accessibilityLabel={
             streak === null
-              ? 'Kayıt serisi'
-              : `Kayıt serisi: ${streak} gün${streak < STREAK_GOAL && !streakBadge ? `, ${STREAK_GOAL} günlük rozete ${STREAK_GOAL - streak} gün kaldı` : ''}`
+              ? 'Streak'
+              : `Streak: ${dayCount(streak)}${streak < STREAK_GOAL && !streakBadge ? `, ${dayCount(STREAK_GOAL - streak)} left to the ${STREAK_GOAL}-day badge` : ''}`
           }>
           <ProgressBar value={(streak ?? 0) / STREAK_GOAL} />
         </Tile>
         <Tile
-          label="Rozetler"
+          label="Badges"
           value={String(earned)}
           unit={` / ${BADGES.length}`}
           onPress={() => router.push('/you/badges')}
-          accessibilityLabel={`Rozetler: ${BADGES.length} rozetten ${earned} tanesi kazanıldı`}>
+          accessibilityLabel={`Badges: ${earned} of ${BADGES.length} earned`}>
           <Segments filled={earned} total={BADGES.length} />
         </Tile>
       </Row>
@@ -195,39 +198,39 @@ export default function YouScreen() {
 
       {/* What the chat answers, one tap away: the same texts, from the same closed days. */}
       {hasScore ? (
-        <Section title="Skorun">
+        <Section title="Your score">
           <ListCard>
-            <ScoreRow title="Böyle devam edersen" subtitle="Şimdiki sen ve değişen sen: skorun nereye gider" onPress={() => router.push('/future')} />
-            <ScoreRow title="Günlük kayıt" subtitle="Uyku, su, adım, sigara ve alkol" onPress={() => router.push('/log')} />
+            <ScoreRow title="If you keep this up" subtitle="Current you and changed you: where your score is headed" onPress={() => router.push('/future')} />
+            <ScoreRow title="Daily log" subtitle="Sleep, water, steps, tobacco and alcohol" onPress={() => router.push('/log')} />
             <ScoreRow
-              title="Günü kapat"
-              subtitle={closedToday ? 'Bugün kapandı' : 'Bugünün puanı skoruna işlenir'}
-              onPress={() => router.push({ pathname: '/chat', params: { q: 'Günü kapat' } })}
+              title="Close the day"
+              subtitle={closedToday ? 'Today is closed' : "Today's points go into your score"}
+              onPress={() => router.push({ pathname: '/chat', params: { q: 'Close the day' } })}
               disabled={closedToday || metrics.daysLoading}
             />
             {!metrics.daysLoading ? (
               <>
-                <ScoreRow title="Skorum neden değişti?" text={explainChange(metrics.days)} />
-                <ScoreRow title="Bu haftanın özeti" text={weekSummary(metrics.days)} />
-                <ScoreRow title="Bugün en çok ne işe yarar?" text={bestNextStep(metrics.days, metrics.setup, log.data)} last />
+                <ScoreRow title="Why did my score change?" text={explainChange(metrics.days)} />
+                <ScoreRow title="This week's summary" text={weekSummary(metrics.days)} />
+                <ScoreRow title="What would help most today?" text={bestNextStep(metrics.days, metrics.setup, log.data)} last />
               </>
             ) : null}
           </ListCard>
         </Section>
       ) : null}
 
-      <Section title="Son kayıtların" right={!recordsLoading && records ? dayLabel(records.date, today) : undefined}>
+      <Section title="Latest logs" right={!recordsLoading && records ? dayLabel(records.date, today) : undefined}>
         <ListCard>
           <RecordRow
-            label="Uyku"
+            label="Sleep"
             value={records?.sleep !== undefined ? dur(records.sleep) : null}
-            goal={`${SLEEP_TARGET_H} sa`}
+            goal={`${SLEEP_TARGET_H} h`}
             progress={(records?.sleep ?? 0) / SLEEP_TARGET_H}
             color={C.dark}
             loading={recordsLoading}
           />
           <RecordRow
-            label="Adım"
+            label="Steps"
             value={records?.steps !== undefined ? n0(records.steps) : null}
             goal={stepsGoal ? n0(stepsGoal) : null}
             progress={stepsGoal ? (records?.steps ?? 0) / stepsGoal : 0}
@@ -238,22 +241,22 @@ export default function YouScreen() {
         </ListCard>
       </Section>
 
-      <Section title="Kan tahlili">
+      <Section title="Blood test">
         <ListCard>
           <ListRow
-            title="Son tahlil"
-            subtitle={`Henüz yok · +${LAB_POINTS.max} puana kadar`}
+            title="Latest test"
+            subtitle={`None yet · up to +${LAB_POINTS.max} points`}
             minHeight={64}
             last
             right={
               <Button
-                label="PDF yükle"
+                label="Upload PDF"
                 variant="outline"
                 size="md"
                 icon="file"
                 onPress={lab.upload}
                 loading={lab.busy}
-                accessibilityLabel="Kan tahlili PDF'ini yükle"
+                accessibilityLabel="Upload blood test PDF"
               />
             }
           />
@@ -261,7 +264,7 @@ export default function YouScreen() {
         {lab.error ? <Notice tone="error">{lab.error}</Notice> : null}
       </Section>
 
-      <Section title="Değişimin" right="Son 30 gün">
+      <Section title="Your trends" right="Last 30 days">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.sparks}>
           {METRIC_IDS.map((m) => (
             <SparkCard

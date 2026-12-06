@@ -45,7 +45,7 @@ export function TrendChart({
   format: (v: number) => string;
   /** Decimals `format` shows; grid lines snap to that precision so each label is the value at its line. */
   digits: number;
-  /** The dashed daily target, e.g. { value: 2100, label: '2.100 kcal' }. */
+  /** The dashed daily target, e.g. { value: 2100, label: '2,100 kcal' }. */
   target?: { value: number; label: string } | null;
   accessibilityLabel: string;
 }) {
@@ -70,7 +70,7 @@ export function TrendChart({
   const [x0] = xy[0];
   const [xn, yn] = xy[xy.length - 1];
   const area = `${line} L${xn.toFixed(1)} ${BASELINE - 0.5} L${x0.toFixed(1)} ${BASELINE - 0.5} Z`;
-  // Equal steps: weekly over 30 days as in the design (6, 13, 20, 27 Kas, 5 Ara). Over 7 days a one-day step would put
+  // Equal steps: weekly over 30 days as in the design (Nov 6, 13, 20, 27, Dec 5). Over 7 days a one-day step would put
   // the second label against the first, so the inner three sit around the middle instead.
   const step = Math.floor(span / 4);
   const inner = step >= 2 ? [step, 2 * step, 3 * step] : [Math.ceil(span / 4), Math.round(span / 2), Math.floor((3 * span) / 4)];
@@ -103,7 +103,7 @@ export function TrendChart({
             <G>
               <Line x1={LEFT} y1={ty} x2={width - RIGHT} y2={ty} stroke={C.mute} strokeWidth={1} strokeDasharray="4 4" />
               <SvgText x={LEFT + 4} y={ty - 5} fill={C.mute} {...LABEL}>
-                {`Hedef ${target.label}`}
+                {`Target ${target.label}`}
               </SvgText>
             </G>
           ) : null}

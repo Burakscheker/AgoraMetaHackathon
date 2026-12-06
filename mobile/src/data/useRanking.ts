@@ -12,7 +12,7 @@ export interface RankRow {
   name: string;
   avatar: string;
   score: number;
-  /** Change at the last close, only when that close was today or yesterday ("dünden"). */
+  /** Change at the last close, only when that close was today or yesterday ("since yesterday"). */
   delta: number | null;
   streak: number;
   badges: string[];

@@ -11,7 +11,7 @@ import { mealTime } from './data';
 import { foodList } from './names';
 
 /**
- * A logged meal on the Yemek tab: slot, time, foods and kcal. The bin asks to delete it (a meal added
+ * A logged meal on the Food tab: slot, time, foods and kcal. The bin asks to delete it (a meal added
  * twice by mistake is common); a long press does too.
  */
 export function MealRow({ slot, meal, last, onDelete }: { slot: string; meal: WithId<MealDoc>; last: boolean; onDelete: () => void }) {
@@ -24,9 +24,9 @@ export function MealRow({ slot, meal, last, onDelete }: { slot: string; meal: Wi
       <Pressable
         onLongPress={onDelete}
         accessibilityRole="button"
-        accessibilityLabel={`${slot} ${time}: ${foods}, ${n0(meal.totalKcal)} kcal${sample ? ', örnek tahmin' : ''}`}
-        accessibilityHint="Silmek için basılı tut"
-        accessibilityActions={[{ name: 'delete', label: 'Öğünü sil' }]}
+        accessibilityLabel={`${slot} ${time}: ${foods}, ${n0(meal.totalKcal)} kcal${sample ? ', sample estimate' : ''}`}
+        accessibilityHint="Press and hold to delete"
+        accessibilityActions={[{ name: 'delete', label: 'Delete meal' }]}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'delete') onDelete();
         }}
@@ -37,7 +37,7 @@ export function MealRow({ slot, meal, last, onDelete }: { slot: string; meal: Wi
             <Text style={typo.bodySemibold}>
               {slot} <Text style={styles.time}>{time}</Text>
             </Text>
-            {sample ? <Tag label="Örnek" /> : null}
+            {sample ? <Tag label="Sample" /> : null}
           </Row>
           <Text style={styles.foods} numberOfLines={2}>
             {foods}
@@ -48,7 +48,7 @@ export function MealRow({ slot, meal, last, onDelete }: { slot: string; meal: Wi
       <Pressable
         onPress={onDelete}
         accessibilityRole="button"
-        accessibilityLabel={`${slot} ${time} öğününü sil`}
+        accessibilityLabel={`Delete ${slot.toLowerCase()} ${time}`}
         hitSlop={{ top: 6, bottom: 6, right: 8 }}
         style={({ pressed }) => [styles.delete, pressed && { opacity: 0.5 }]}>
         <Glyph name="trash" size={20} color={C.mute} />
@@ -57,14 +57,14 @@ export function MealRow({ slot, meal, last, onDelete }: { slot: string; meal: Wi
   );
 }
 
-/** A slot with nothing logged yet: "Henüz girilmedi" and "+ Ekle". */
+/** A slot with nothing logged yet: "Nothing logged yet" and "+ Add". */
 export function EmptySlotRow({ slot, addLabel, last, onAdd }: { slot: string; addLabel: string; last: boolean; onAdd: () => void }) {
   return (
     <View style={[styles.row, !last && styles.line]}>
       <View style={styles.thumbEmpty} />
       <View style={styles.body}>
         <Text style={typo.bodySemibold}>{slot}</Text>
-        <Text style={styles.foods}>Henüz girilmedi</Text>
+        <Text style={styles.foods}>Nothing logged yet</Text>
       </View>
       <Pressable
         onPress={onAdd}
@@ -72,7 +72,7 @@ export function EmptySlotRow({ slot, addLabel, last, onAdd }: { slot: string; ad
         accessibilityLabel={addLabel}
         hitSlop={{ left: 12, right: 12 }}
         style={({ pressed }) => [styles.add, pressed && { opacity: 0.6 }]}>
-        <Text style={typo.bodySemibold}>+ Ekle</Text>
+        <Text style={typo.bodySemibold}>+ Add</Text>
       </Pressable>
     </View>
   );

@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 
 import { daysAgo } from '@/lib/dates';
+import { n1 } from '@/lib/format';
 
 /**
  * Blood tests. The person uploads a lab report as a PDF; five values earn up to 50 points for 365
@@ -16,7 +17,7 @@ export interface LabValue {
   id: LabId;
   label: string;
   value: number;
-  /** "94 mg/dL", "%5,4". */
+  /** "94 mg/dL", "5.4%". */
   display: string;
   status: LabStatus;
   points: number;
@@ -36,7 +37,7 @@ export interface LabResult {
   fileName: string | null;
 }
 
-export const LAB_STATUS_LABEL: Record<LabStatus, string> = { normal: 'Normal', borderline: 'Sınırda', risk: 'Risk' };
+export const LAB_STATUS_LABEL: Record<LabStatus, string> = { normal: 'Normal', borderline: 'Borderline', risk: 'Risk' };
 
 /** Points per value and the caps, as server/lib/scoring/config.ts. */
 export const LAB_POINTS = { normal: 6, borderline: 3, risk: 0, upload: 10, improvementEach: 5, improvementMax: 10, max: 50, validDays: 365 } as const;
@@ -64,11 +65,11 @@ const value = (id: LabId, label: string, v: number, display: string): LabValue =
 
 function sampleLab(fileName: string | null): LabResult {
   const values = [
-    value('glucose_fasting', 'Açlık şekeri', 94, '94 mg/dL'),
-    value('hba1c', 'HbA1c', 5.4, '%5,4'),
-    value('ldl', 'LDL kolesterol', 142, '142 mg/dL'),
-    value('hdl', 'HDL kolesterol', 48, '48 mg/dL'),
-    value('triglycerides', 'Trigliserit', 160, '160 mg/dL'),
+    value('glucose_fasting', 'Fasting glucose', 94, '94 mg/dL'),
+    value('hba1c', 'HbA1c', 5.4, `${n1(5.4)}%`),
+    value('ldl', 'LDL cholesterol', 142, '142 mg/dL'),
+    value('hdl', 'HDL cholesterol', 48, '48 mg/dL'),
+    value('triglycerides', 'Triglycerides', 160, '160 mg/dL'),
   ];
   const fromValues = values.reduce((s, v) => s + v.points, 0);
   return {
@@ -79,8 +80,8 @@ function sampleLab(fileName: string | null): LabResult {
     points: { upload: LAB_POINTS.upload, values: fromValues, improvement: 0, total: LAB_POINTS.upload + fromValues, max: LAB_POINTS.max },
     firstTest: true,
     tip: {
-      title: 'Öğünlerinde dikkat et',
-      body: 'LDL ve trigliserit sınırda: doymuş yağı ve şekeri azaltan öğünler bu değerlere iyi gelir.',
+      title: 'Watch your meals',
+      body: 'LDL and triglycerides are borderline: meals with less saturated fat and sugar help these values.',
     },
     sample: true,
     fileName,

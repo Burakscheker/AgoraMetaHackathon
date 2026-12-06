@@ -17,7 +17,7 @@ import { BackLink, Button, Card, Field, H2, LabeledSlider, Notice, Screen, Small
 import { C, PAD, S, typo } from '@/ui/theme';
 
 /**
- * Günlük kayıt: last night's sleep, water, steps, tobacco and alcohol, entered by hand rather than
+ * Daily log: last night's sleep, water, steps, tobacco and alcohol, entered by hand rather than
  * read from a chat note. Saved to today's log, which closing the day sends to the score engine.
  */
 export default function DailyLogScreen() {
@@ -29,8 +29,8 @@ export default function DailyLogScreen() {
   if (log.loading) {
     return (
       <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
-        <BackLink label="Geri" />
-        <ActivityIndicator color={C.ink} accessibilityLabel="Bugünün kaydı yükleniyor" />
+        <BackLink label="Back" />
+        <ActivityIndicator color={C.ink} accessibilityLabel="Loading today’s log" />
       </Screen>
     );
   }
@@ -88,22 +88,22 @@ function LogForm({
       footer={
         <View style={styles.footer}>
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <Button label="Kaydet" onPress={save} loading={busy} disabled={stepsBad} />
+          <Button label="Save" onPress={save} loading={busy} disabled={stepsBad} />
         </View>
       }>
-      <BackLink label="Geri" />
+      <BackLink label="Back" />
       <View style={{ gap: S.xs }}>
-        <H2>Günlük kayıt</H2>
-        <Small>Gün kapanınca skoruna işlenir. Girmediğin kalemler skoru değiştirmez.</Small>
+        <H2>Daily log</H2>
+        <Small>Counts toward your score when the day closes. Anything you leave blank does not change the score.</Small>
       </View>
-      {todayClosed ? <Notice>Bugün kapandı: buradaki değişiklikler bugünün skoruna işlenmez.</Notice> : null}
+      {todayClosed ? <Notice>Today is closed: changes here won’t count toward today’s score.</Notice> : null}
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
 
-      <FormGroup label="Dün gece uyku">
+      <FormGroup label="Last night’s sleep">
         {draft.sleep ? (
           <Card style={styles.sleep}>
             <LabeledSlider
-              label="Yatış"
+              label="Bedtime"
               value={draft.sleep.bedtime}
               min={BEDTIME.min}
               max={BEDTIME.max}
@@ -112,7 +112,7 @@ function LogForm({
               onChange={(bedtime) => setDraft((d) => (d.sleep ? { ...d, sleep: { ...d.sleep, bedtime } } : d))}
             />
             <LabeledSlider
-              label="Kalkış"
+              label="Wake time"
               value={draft.sleep.wake}
               min={WAKE.min}
               max={WAKE.max}
@@ -121,18 +121,18 @@ function LogForm({
               onChange={(wake) => setDraft((d) => (d.sleep ? { ...d, sleep: { ...d.sleep, wake } } : d))}
             />
             <Text style={typo.bodySemibold} accessibilityLiveRegion="polite">
-              Toplam {dur(hours ?? 0)}
+              Total {dur(hours ?? 0)}
             </Text>
             {oddSleep ? <Text style={styles.problem}>{oddSleep}</Text> : null}
           </Card>
         ) : (
-          <Button label="Uykumu gir" variant="outline" onPress={() => change({ sleep: { bedtime: BEDTIME.initial, wake: WAKE.initial } })} />
+          <Button label="Enter my sleep" variant="outline" onPress={() => change({ sleep: { bedtime: BEDTIME.initial, wake: WAKE.initial } })} />
         )}
       </FormGroup>
 
-      <FormGroup label="Su">
+      <FormGroup label="Water">
         <Stepper
-          name="Su"
+          name="water"
           label={draft.waterMl === null ? '—' : water(draft.waterMl)}
           decDisabled={draft.waterMl === 0}
           incDisabled={draft.waterMl !== null && draft.waterMl >= MAX_WATER_ML}
@@ -141,39 +141,39 @@ function LogForm({
         />
       </FormGroup>
 
-      <FormGroup label="Adım">
+      <FormGroup label="Steps">
         <Field
           value={draft.steps}
           onChangeText={(t) => change({ steps: t.replace(/\D/g, '') })}
           keyboardType="number-pad"
           returnKeyType="done"
           maxLength={6}
-          placeholder="Örn. 6500"
-          accessibilityLabel="Bugünkü adım sayısı"
+          placeholder="E.g. 6500"
+          accessibilityLabel="Steps today"
         />
-        {stepsBad ? <Text style={styles.problem}>Adım 0 ile {n0(MAX_STEPS)} arasında olmalı.</Text> : null}
+        {stepsBad ? <Text style={styles.problem}>Steps must be between 0 and {n0(MAX_STEPS)}.</Text> : null}
       </FormGroup>
 
       {smokes ? (
-        <FormGroup label="Sigara">
-          <CountStepper name="Sigara" unit="sigara" value={draft.cigarettes} onChange={(cigarettes) => change({ cigarettes })} />
+        <FormGroup label="Cigarettes">
+          <CountStepper name="cigarettes" unit={['cigarette', 'cigarettes']} value={draft.cigarettes} onChange={(cigarettes) => change({ cigarettes })} />
         </FormGroup>
       ) : null}
       {hookah ? (
-        <FormGroup label="Nargile">
-          <CountStepper name="Nargile" unit="kez" value={draft.hookahSessions} onChange={(hookahSessions) => change({ hookahSessions })} />
+        <FormGroup label="Hookah">
+          <CountStepper name="hookah" unit={['session', 'sessions']} value={draft.hookahSessions} onChange={(hookahSessions) => change({ hookahSessions })} />
         </FormGroup>
       ) : null}
-      <FormGroup label="Alkol">
-        <CountStepper name="Alkol" unit="içki" value={draft.alcoholDrinks} onChange={(alcoholDrinks) => change({ alcoholDrinks })} />
+      <FormGroup label="Alcohol">
+        <CountStepper name="alcohol" unit={['drink', 'drinks']} value={draft.alcoholDrinks} onChange={(alcoholDrinks) => change({ alcoholDrinks })} />
       </FormGroup>
 
       <Pressable
         onPress={() => router.push('/workout/new')}
         accessibilityRole="button"
-        accessibilityLabel="Egzersiz için antrenman ekle"
+        accessibilityLabel="Add a workout for exercise"
         style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]}>
-        <Text style={typo.body}>Egzersizi Workout’tan ekle</Text>
+        <Text style={typo.body}>Add exercise from Workout</Text>
         <Text style={[typo.body, { color: C.mute }]}>›</Text>
       </Pressable>
     </Screen>
@@ -182,17 +182,17 @@ function LogForm({
 
 /** A slider dragged to an end gives 0 or 16 hours: said, not blocked (a night shift can be either). */
 function sleepOdd(hours: number): string | null {
-  if (hours < 3) return 'Çok kısa görünüyor; yatış ve kalkış saatini kontrol et.';
-  if (hours > 12) return 'Çok uzun görünüyor; yatış ve kalkış saatini kontrol et.';
+  if (hours < 3) return 'That looks very short; check your bedtime and wake time.';
+  if (hours > 12) return 'That looks very long; check your bedtime and wake time.';
   return null;
 }
 
-/** A count that starts empty ("—"): − makes it "Yok" (none, which also counts), + one more. */
-function CountStepper({ name, unit, value, onChange }: { name: string; unit: string; value: number | null; onChange: (v: number) => void }) {
+/** A count that starts empty ("—"): − makes it "None" (none, which also counts), + one more. */
+function CountStepper({ name, unit, value, onChange }: { name: string; unit: [one: string, many: string]; value: number | null; onChange: (v: number) => void }) {
   return (
     <Stepper
       name={name}
-      label={value === null ? '—' : value === 0 ? 'Yok' : `${value} ${unit}`}
+      label={value === null ? '—' : value === 0 ? 'None' : `${value} ${value === 1 ? unit[0] : unit[1]}`}
       decDisabled={value === 0}
       incDisabled={value !== null && value >= MAX_COUNT}
       onDec={() => onChange(Math.max(0, (value ?? 1) - 1))}

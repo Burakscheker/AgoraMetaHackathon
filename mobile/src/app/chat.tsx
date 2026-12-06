@@ -16,9 +16,9 @@ import { watchDays } from '@/services/health';
 import { BackLink, Chip, Notice, Screen } from '@/ui/components';
 import { C, PAD, typo } from '@/ui/theme';
 
-const WHY = 'Skorum neden düştü?';
-const SUMMARY = 'Bu haftayı özetle';
-const CLOSE = 'Günü kapat';
+const WHY = 'Why did my score drop?';
+const SUMMARY = 'Sum up this week';
+const CLOSE = 'Close the day';
 
 /**
  * The chat: questions about the score, notes to log (confirmed before saving), closing the day and
@@ -38,7 +38,7 @@ export default function ChatScreen() {
   const scroll = useRef<ScrollViewInstance>(null);
   const opened = useRef(false);
 
-  // Also on a new day: it starts the day's conversation with the setup kept, so "Günü kapat" stays offered.
+  // Also on a new day: it starts the day's conversation with the setup kept, so "Close the day" stays offered.
   useEffect(() => {
     loadSetup(uid);
   }, [uid, today]);
@@ -87,7 +87,7 @@ export default function ChatScreen() {
           value={text}
           onChangeText={setText}
           onSend={submit}
-          placeholder="Sor ya da ne yediğini yaz"
+          placeholder="Ask, or write what you ate"
           inputRef={input}
           autoFocus={params.intent === 'log'}
           keepKeyboard
@@ -98,7 +98,7 @@ export default function ChatScreen() {
           <BackLink label="Home" />
         </View>
         <Text style={typo.bodySemibold} accessibilityRole="header">
-          Sohbet
+          Chat
         </Text>
         <View style={styles.side} />
       </View>

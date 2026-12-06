@@ -11,7 +11,7 @@ import { friendlyError } from '@/lib/errors';
 import { n0 } from '@/lib/format';
 import { estimateMealText } from '@/services/ai';
 import type { EstimatedItem } from '@/services/ai';
-import { hasPortion, portionLabel, scaleItem, stepAmount, totalsOf } from '@/services/portions';
+import { hasPortion, portionLabel, portionName, scaleItem, stepAmount, totalsOf } from '@/services/portions';
 import { recordActivity } from '@/services/scoring';
 import { clearDraft, currentDraft, useLatestDraft } from '@/state/mealDraft';
 import type { MealDraft } from '@/state/mealDraft';
@@ -33,10 +33,10 @@ interface Line {
 const toLines = (items: readonly EstimatedItem[], prefix: string): Line[] =>
   items.map((item, i) => ({ key: `${prefix}${i}`, base: dishName(item.name), estimated: item, item }));
 
-/** Öğün tahmini: the foods found in the photo (or the typed meal), portions to fix, then saved to today. */
+/** Meal estimate: the foods found in the photo (or the typed meal), portions to fix, then saved to today. */
 export default function MealEstimateScreen() {
   const draft = useLatestDraft();
-  // A newer photo replaces the estimate on screen: everything below starts over for it, so Kaydet saves what is shown.
+  // A newer photo replaces the estimate on screen: everything below starts over for it, so Save saves what is shown.
   return <MealEstimate key={draft?.id ?? 0} draft={draft} />;
 }
 
@@ -46,7 +46,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
   const [estimate, setEstimate] = useState<{ model: string; notes: string[]; emptyNote: string | null } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
-  /** The text of the open "+ Yiyecek ekle" field; null while it is closed. */
+  /** The text of the open "+ Add food" field; null while it is closed. */
   const [addText, setAddText] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -104,7 +104,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
         if (amount === null) return dir === -1 ? [] : [l];
         // Always scaled from the first estimate, so stepping down and back up does not drift.
         const scaled = scaleItem(l.estimated, amount);
-        return [{ ...l, item: { ...scaled, name: `${l.base}, ${portionLabel(scaled)}` } }];
+        return [{ ...l, item: { ...scaled, name: portionName(l.base, scaled) } }];
       }),
     );
 
@@ -117,7 +117,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
     try {
       const e = await estimateMealText(text);
       if (e.items.length === 0) {
-        setAddError(`“${text}” yemek tablosunda bulunamadı. Başka bir adla dene.`);
+        setAddError(`Couldn't find “${text}” in the food table. Try another name.`);
         return;
       }
       setLines((ls) => [...ls, ...toLines(e.items, `a${Date.now()}-`)]);
@@ -139,7 +139,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
     setSaveError(null);
     try {
       await saveMeal(uid, {
-        // The thumbnail, not the full photo: Yemek and You read a month of meals at once.
+        // The thumbnail, not the full photo: Food and You read a month of meals at once.
         photo: photo?.thumb ?? null,
         items,
         totalKcal: total,
@@ -160,7 +160,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
       // The meal is saved; missing XP is not worth keeping the person here.
     }
     if (currentDraft()?.id === draft.id) clearDraft();
-    if (badges.length) Alert.alert('Yeni rozet', badges.join(', '));
+    if (badges.length) Alert.alert('New badge', badges.join(', '));
     if (!mounted.current) return;
     if (router.canGoBack()) router.back();
     else router.replace('/food');
@@ -169,28 +169,28 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
   if (!draft) {
     return (
       <Screen gap={S.lg} contentStyle={{ paddingTop: S.md }}>
-        <BackLink label="Yemek" />
+        <BackLink label="Food" />
         <EmptyState
-          title="Önce bir öğün fotoğrafı çek"
-          body="Tahmin, tabağının fotoğrafından hesaplanır."
-          action={<Button label="Fotoğraf çek" icon="camera" onPress={retake} style={{ alignSelf: 'stretch' }} />}
+          title="Take a meal photo first"
+          body="The estimate is worked out from a photo of your plate."
+          action={<Button label="Take photo" icon="camera" onPress={retake} style={{ alignSelf: 'stretch' }} />}
         />
       </Screen>
     );
   }
 
   const intro = sample
-    ? `Sunucu bağlı olmadığı için yiyecekler ve değerler örnek; ${photo ? 'tabağından' : 'yazdığından'} okunmadı.`
+    ? `The server isn't connected, so these foods and values are a sample, not read from ${photo ? 'your plate' : 'what you typed'}.`
     : photo
-      ? 'Porsiyon yanlışsa yeniden çekme, buradan düzelt. Değerler yemek tablosundan hesaplanır.'
-      : 'Porsiyon yanlışsa buradan düzelt. Değerler yemek tablosundan hesaplanır.';
+      ? 'If a portion is off, fix it here instead of retaking. Values come from the food table.'
+      : 'If a portion is off, fix it here. Values come from the food table.';
 
   const closeAdd = () => {
     setAddText(null);
     setAddError(null);
   };
 
-  // The open "+ Yiyecek ekle" field takes the save button's place in the footer, which rides the keyboard:
+  // The open "+ Add food" field takes the save button's place in the footer, which rides the keyboard:
   // under the list it would sit behind the keyboard, as the page does not scroll to a focused field.
   let footer: ReactNode = null;
   if (estimate && addText !== null) {
@@ -202,20 +202,20 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
             <Field
               value={addText}
               onChangeText={setAddText}
-              placeholder="Örn. 1 kase yoğurt"
-              accessibilityLabel="Eklenecek yiyecek"
+              placeholder="e.g. 1 bowl of yogurt"
+              accessibilityLabel="Food to add"
               autoFocus
               editable={!adding}
               returnKeyType="done"
               onSubmitEditing={addFood}
             />
           </View>
-          <Button label="Ekle" size="md" onPress={addFood} loading={adding} disabled={!addText.trim()} style={{ height: 48 }} />
+          <Button label="Add" size="md" onPress={addFood} loading={adding} disabled={!addText.trim()} style={{ height: 48 }} />
           <Pressable
             onPress={closeAdd}
             disabled={adding}
             accessibilityRole="button"
-            accessibilityLabel="Yiyecek eklemekten vazgeç"
+            accessibilityLabel="Cancel adding food"
             style={({ pressed }) => [styles.close, (pressed || adding) && { opacity: 0.4 }]}>
             <Glyph name="close" size={20} color={C.mute} />
           </Pressable>
@@ -226,19 +226,19 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
     footer = (
       <View style={styles.footer}>
         {saveError ? <Notice tone="error">{saveError}</Notice> : null}
-        <Button label="Bugüne kaydet" onPress={save} loading={saving} disabled={items.length === 0} style={{ height: 48 }} />
+        <Button label="Save to today" onPress={save} loading={saving} disabled={items.length === 0} style={{ height: 48 }} />
       </View>
     );
   }
 
   return (
     <Screen gap={S.lg} contentStyle={{ paddingTop: S.md }} footer={footer}>
-      {photo ? <BackLink label="Yeniden çek" onPress={retake} /> : <BackLink label="Geri" />}
+      {photo ? <BackLink label="Retake" onPress={retake} /> : <BackLink label="Back" />}
       <Row gap={S.sm}>
-        <H2>Öğün tahmini</H2>
+        <H2>Meal estimate</H2>
         {sample ? (
           <View>
-            <Tag label="Örnek tahmin" />
+            <Tag label="Sample estimate" />
           </View>
         ) : null}
       </Row>
@@ -246,14 +246,14 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
       {loadError ? (
         <>
           <Notice tone="error">{loadError}</Notice>
-          <Button label={photo ? 'Yeniden çek' : 'Fotoğraf çek'} icon="camera" onPress={retake} />
+          <Button label={photo ? 'Retake' : 'Take photo'} icon="camera" onPress={retake} />
         </>
       ) : !estimate ? (
         <Card style={styles.loading}>
           {photo ? <Image source={{ uri: photo.uri }} style={styles.thumb} resizeMode="cover" /> : null}
           <ActivityIndicator color={C.ink} />
           <Text style={[typo.body, { flex: 1 }]} accessibilityLiveRegion="polite">
-            {photo ? 'Tabağına bakıyorum…' : 'Yazdığını okuyorum…'}
+            {photo ? 'Looking at your plate…' : 'Reading what you typed…'}
           </Text>
         </Card>
       ) : (
@@ -266,7 +266,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
                 resizeMode="cover"
                 accessible
                 accessibilityRole="image"
-                accessibilityLabel="Çekilen öğün fotoğrafı"
+                accessibilityLabel="Your meal photo"
               />
             ) : null}
             <Small style={{ flex: 1 }}>{intro}</Small>
@@ -280,7 +280,7 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
             </ListCard>
           ) : (
             <Card>
-              <Small>{estimate.emptyNote ?? 'Listede yiyecek yok.'} Aşağıdan ekleyebilirsin.</Small>
+              <Small>{estimate.emptyNote ?? 'No foods in the list.'} You can add them below.</Small>
             </Card>
           )}
 
@@ -294,14 +294,14 @@ function MealEstimate({ draft }: { draft: MealDraft | null }) {
                 setAddError(null);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Yiyecek ekle"
+              accessibilityLabel="Add food"
               style={({ pressed }) => [styles.addLink, pressed && { opacity: 0.6 }]}>
-              <Text style={typo.bodySemibold}>+ Yiyecek ekle</Text>
+              <Text style={typo.bodySemibold}>+ Add food</Text>
             </Pressable>
           ) : null}
 
           <View style={styles.total}>
-            <Text style={typo.bodySemibold}>Toplam</Text>
+            <Text style={typo.bodySemibold}>Total</Text>
             <Text style={num(20, 'bold')}>{n0(total)} kcal</Text>
           </View>
         </>

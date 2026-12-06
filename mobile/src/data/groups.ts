@@ -1,13 +1,14 @@
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
+import { n0 } from '@/lib/format';
 
 import type { Subscribe } from './useLive';
 
 /**
  * Corporate groups (a benefit employers give their people). Companies create groups and hand out
  * codes; people only join with a QR code or an invite code. There is no group service yet, so the
- * catalog below is sample data (screens mark it "Örnek"); membership is saved for real in
+ * catalog below is sample data (screens mark it "Sample"); membership is saved for real in
  * users/{uid}/groups/{groupId}.
  */
 
@@ -22,7 +23,7 @@ export interface Group {
   id: string;
   name: string;
   org: string;
-  /** Two letters for the round badge: "ÜE". */
+  /** Two letters for the round badge: "PT". */
   initials: string;
   /** Invite code, also what the group's QR code holds. */
   code: string;
@@ -39,9 +40,9 @@ export interface Group {
 export const GROUPS: readonly Group[] = [
   {
     id: 'urun-ekibi',
-    name: 'Ürün ekibi',
-    org: 'Kuzey Yazılım',
-    initials: 'ÜE',
+    name: 'Product team',
+    org: 'Kuzey Software',
+    initials: 'PT',
     code: 'KUZEY-4821',
     size: 6,
     members: [
@@ -52,13 +53,13 @@ export const GROUPS: readonly Group[] = [
       { name: 'Ayşe', score: 728, delta: 5 },
     ],
     lastWeekAverage: 726,
-    goal: { title: 'Herkes 5 gün kayıt girsin', done: 24, total: 30, daysLeft: 3 },
+    goal: { title: 'Everyone logs 5 days', done: 24, total: 30, daysLeft: 3 },
   },
   {
     id: 'kuzey-yazilim',
-    name: 'Kuzey Yazılım',
-    org: 'Kuzey Yazılım',
-    initials: 'KY',
+    name: 'Kuzey Software',
+    org: 'Kuzey Software',
+    initials: 'KS',
     code: 'KUZEY-0182',
     size: 182,
     members: [
@@ -70,13 +71,13 @@ export const GROUPS: readonly Group[] = [
     ],
     spread: { mean: 721, sd: 48 },
     lastWeekAverage: 717,
-    goal: { title: 'Şirket olarak 1.000 antrenman', done: 642, total: 1000, daysLeft: 3 },
+    goal: { title: `${n0(1000)} workouts as a company`, done: 642, total: 1000, daysLeft: 3 },
   },
   {
     id: 'kosu-kulubu',
-    name: 'Koşu kulübü',
-    org: 'Kuzey Yazılım',
-    initials: 'KK',
+    name: 'Running club',
+    org: 'Kuzey Software',
+    initials: 'RC',
     code: 'KOSU-2323',
     size: 23,
     members: [
@@ -88,7 +89,7 @@ export const GROUPS: readonly Group[] = [
     ],
     spread: { mean: 694, sd: 40 },
     lastWeekAverage: 690,
-    goal: { title: 'Haftada 3 koşu', done: 51, total: 69, daysLeft: 3 },
+    goal: { title: '3 runs a week', done: 51, total: 69, daysLeft: 3 },
   },
 ];
 
@@ -97,7 +98,7 @@ export const findGroup = (id: string) => GROUPS.find((g) => g.id === id);
 /** Reads an invite code from typed text or a scanned QR ("kuzey 4821", "agora://grup/KUZEY-4821"). */
 export function parseGroupCode(text: string): string | null {
   const m = text
-    .toLocaleUpperCase('tr')
+    .toUpperCase()
     .replace(/İ/g, 'I')
     .match(/([A-ZÇĞÖŞÜ]{3,})[\s-]*(\d{4})/);
   return m ? `${m[1]}-${m[2]}` : null;

@@ -8,8 +8,8 @@ import { n0 } from '@/lib/format';
 import { H1, Screen } from '@/ui/components';
 import { C, num, typo } from '@/ui/theme';
 
-const ASK_WHY = 'Skorum bu hafta neden düştü?';
-const ASK_NEXT = 'Bugün ne yapsam en çok işe yarar?';
+const ASK_WHY = 'Why did my score drop this week?';
+const ASK_NEXT = 'What would help most today?';
 
 /** Home: one question and five ways in. Questions and meals open the chat; the photo and the daily log have their own screens. */
 export default function HomeScreen() {
@@ -31,21 +31,21 @@ export default function HomeScreen() {
   const rows = [
     { label: ASK_WHY, onPress: () => ask(ASK_WHY) },
     { label: ASK_NEXT, onPress: () => ask(ASK_NEXT) },
-    { label: 'Böyle devam edersem skorum ne olur?', onPress: () => router.push('/future') },
-    { label: 'Ne yediğimi yazayım', onPress: () => router.push({ pathname: '/chat', params: { intent: 'log' } }) },
-    { label: 'Öğün fotoğrafı çekeyim', onPress: () => router.push('/camera') },
-    { label: 'Uyku, su ve adımımı gireyim', onPress: () => router.push('/log') },
+    { label: 'Where is my score headed if I keep this up?', onPress: () => router.push('/future') },
+    { label: 'Log what I ate', onPress: () => router.push({ pathname: '/chat', params: { intent: 'log' } }) },
+    { label: 'Take a meal photo', onPress: () => router.push('/camera') },
+    { label: 'Enter my sleep, water and steps', onPress: () => router.push('/log') },
   ];
 
   return (
-    <Screen gap={0} contentStyle={styles.content} footer={<Composer value={text} onChangeText={setText} onSend={send} placeholder="Bir şey sor" />}>
+    <Screen gap={0} contentStyle={styles.content} footer={<Composer value={text} onChangeText={setText} onSend={send} placeholder="Ask something" />}>
       {/* Top left, outside the centered block, so it stays put however tall the rest is. */}
       <View style={styles.top}>
         {score !== undefined ? (
           <Pressable
             onPress={() => router.push('/you')}
             accessibilityRole="button"
-            accessibilityLabel={`Sağlık skorun ${n0(score)} / 1000. Ayrıntılar için dokun.`}
+            accessibilityLabel={`Your health score is ${n0(score)} / 1000. Tap for details.`}
             style={({ pressed }) => [styles.score, pressed && { opacity: 0.6 }]}>
             <Text style={num(32, 'extrabold')}>{n0(score)}</Text>
             <Text style={styles.scoreUnit}>/ 1000</Text>
@@ -53,7 +53,7 @@ export default function HomeScreen() {
         ) : null}
       </View>
       <View style={styles.center}>
-        <H1>Bugün ne konuşalım?</H1>
+        <H1>What shall we talk about today?</H1>
         <View style={styles.list}>
           {rows.map((row) => (
             <Pressable

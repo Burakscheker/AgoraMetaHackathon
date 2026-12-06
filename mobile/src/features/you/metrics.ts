@@ -10,8 +10,8 @@ import { n0, n1, signed } from '@/lib/format';
 import { useHealthSetup, watchDaysSince } from './data';
 
 /**
- * The four "Değişimin" series of the You tab and the trend screen, one { date, value } per day:
- * kalori = logged meals, kilo = weigh-ins, nabız = sample data (no phone or watch link yet),
+ * The four "Your trends" series of the You tab and the trend screen, one { date, value } per day:
+ * kalori = logged meals, kilo = weigh-ins, nabiz = sample data (no phone or watch link yet),
  * uyku = closed days and the nights log.
  */
 
@@ -29,15 +29,15 @@ export interface MetricInfo {
   digits: number;
   /** The headline is the latest value (kilo) instead of the 7-day average. */
   latest: boolean;
-  /** Sample data, marked "Örnek" wherever it shows. */
+  /** Sample data, marked "Sample" wherever it shows. */
   sample: boolean;
 }
 
 export const METRIC: Record<MetricId, MetricInfo> = {
-  kalori: { tab: 'Kalori', title: 'Kalori, günlük', unit: 'kcal', digits: 0, latest: false, sample: false },
-  kilo: { tab: 'Kilo', title: 'Kilo', unit: 'kg', digits: 1, latest: true, sample: false },
-  nabiz: { tab: 'Nabız', title: 'Dinlenme nabzı', unit: 'bpm', digits: 0, latest: false, sample: true },
-  uyku: { tab: 'Uyku', title: 'Uyku', unit: 'sa', digits: 1, latest: false, sample: false },
+  kalori: { tab: 'Calories', title: 'Calories, daily', unit: 'kcal', digits: 0, latest: false, sample: false },
+  kilo: { tab: 'Weight', title: 'Weight', unit: 'kg', digits: 1, latest: true, sample: false },
+  nabiz: { tab: 'Heart rate', title: 'Resting heart rate', unit: 'bpm', digits: 0, latest: false, sample: true },
+  uyku: { tab: 'Sleep', title: 'Sleep', unit: 'h', digits: 1, latest: false, sample: false },
 };
 
 /** Hours of sleep a night the app aims for. */
@@ -141,8 +141,8 @@ export function target(metric: MetricId, setup: HealthSetupDoc | null): number |
   return null;
 }
 
-/** "1.875", "78,4". */
+/** "1,875", "78.4". */
 export const formatValue = (metric: MetricId, v: number) => (METRIC[metric].digits ? n1(v, METRIC[metric].digits) : n0(v));
 
-/** "−289", "+0,7". */
+/** "−289", "+0.7". */
 export const formatChange = (metric: MetricId, v: number) => signed(v, METRIC[metric].digits);

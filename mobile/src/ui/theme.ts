@@ -25,7 +25,7 @@ export const C = {
   slate: '#6B6B66',
   /** Sleep bars, text on pale yellow. */
   dark: '#3A3A37',
-  /** The one accent: score-up chips, streaks, badges, chart end dots, the "Lider" chip. */
+  /** The one accent: score-up chips, streaks, badges, chart end dots, the "Leader" chip. */
   yellow: '#F4E04D',
   /** Your own row, tips. */
   paleYellow: '#FCF6CF',

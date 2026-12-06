@@ -37,7 +37,7 @@ export interface UserProfile {
   healthScore?: number;
   /** The last day closed into healthScore, yyyy-mm-dd. */
   scoreDate?: string;
-  /** How much the last close moved healthScore; friends see it as "dünden +3". */
+  /** How much the last close moved healthScore; friends see it as "+3 since yesterday". */
   scoreDelta?: number;
   /** Closed days in a row as of scoreDate; friends see it. */
   streak?: number;
