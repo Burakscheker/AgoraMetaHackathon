@@ -7,8 +7,8 @@
 # emu-data with the newest one so a restart (--import) loads recent data.
 #
 # Install (as the user that runs pm2):
-#   chmod +x /opt/healthops/app/deploy/emulator-backup.sh
-#   (crontab -l 2>/dev/null; echo '*/5 * * * * /opt/healthops/app/deploy/emulator-backup.sh >> /opt/healthops/emu-backup.log 2>&1') | crontab -
+#   chmod +x /opt/healthops/deploy/emulator-backup.sh
+#   (crontab -l 2>/dev/null; echo '*/5 * * * * /opt/healthops/deploy/emulator-backup.sh >> /opt/healthops/emu-backup.log 2>&1') | crontab -
 # Restore a copy: pm2 stop healthops-emu, copy /opt/healthops/emu-backups/<time> over emu-data, pm2 start healthops-emu.
 set -euo pipefail
 
@@ -19,6 +19,8 @@ DATA="$BASE/emu-data"
 BACKUPS="$BASE/emu-backups"
 export PATH="$PATH:/usr/local/bin:/usr/bin"
 
+# The CLI reads firebase.json from the working directory to find the emulators; cron starts in $HOME.
+cd "$BASE"
 mkdir -p "$BACKUPS"
 exec 9>"$BACKUPS/.lock"
 flock -n 9 || { echo "$(date -Is) previous backup still running, skipped"; exit 0; }
@@ -28,7 +30,7 @@ if command -v firebase >/dev/null 2>&1; then FIREBASE=(firebase); else FIREBASE=
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 tmp="$BACKUPS/.tmp-$stamp"
 rm -rf "$tmp"
-if ! "${FIREBASE[@]}" emulators:export "$tmp" --project "$PROJECT" --force >/dev/null 2>"$tmp.err"; then
+if ! "${FIREBASE[@]}" emulators:export "$tmp" --project "$PROJECT" --force >"$tmp.err" 2>&1; then
   echo "$(date -Is) export failed: $(tail -n 3 "$tmp.err" | tr '\n' ' ')"
   rm -rf "$tmp" "$tmp.err"
   exit 1
