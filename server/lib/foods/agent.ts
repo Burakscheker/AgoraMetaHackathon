@@ -151,6 +151,7 @@ function remember(key: string, food: ResolvedFood | null) {
  * next text model. Elsewhere the provider's text models run it without web search.
  */
 function agentModels(): string[] | undefined {
+  if (resolveProvider("text").name === "openrouter") return undefined;
   if (process.env.LLM_AGENT_MODEL) return [process.env.LLM_AGENT_MODEL];
   return resolveProvider("text").name === "groq" ? ["openai/gpt-oss-120b", "openai/gpt-oss-20b"] : undefined;
 }
@@ -201,6 +202,7 @@ export async function researchFoods(requests: readonly LookupRequest[]): Promise
           return parsed.success ? parsed.data : null;
         },
       },
+      agent: "calorieResearch",
       models: agentModels(),
       maxSteps: MAX_STEPS,
       deadline: started + BUDGET_MS,

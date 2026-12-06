@@ -27,6 +27,7 @@ export const POST = route(
     const hints = personalHints(personal);
     const { data, model } = await completeStructured({
       name: "meal_text",
+      agent: "meal",
       schema: MealModelSchema,
       maxTokens: 700,
       messages: [

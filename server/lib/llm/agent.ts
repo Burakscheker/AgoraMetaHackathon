@@ -1,5 +1,5 @@
 import "server-only";
-import { completeWithTools, LLMError, type LLMMessage, type ReasoningEffort, type ToolSpec, type ToolTurn } from "./client.ts";
+import { completeWithTools, LLMError, type AgentRole, type LLMMessage, type ReasoningEffort, type ToolSpec, type ToolTurn } from "./client.ts";
 
 /** A function the model may call; it runs on this server and its result goes back to the model as JSON. */
 export interface AgentTool {
@@ -80,6 +80,8 @@ export async function runAgent<T>(opts: {
   deadline: number;
   /** A key for this agent only (see completeWithTools); otherwise the server's key. */
   apiKey?: string;
+  /** Which agent is calling (models.ts). */
+  agent: AgentRole;
 }): Promise<AgentRun<T>> {
   const messages: LLMMessage[] = [
     { role: "system", content: opts.system },
@@ -97,8 +99,8 @@ export async function runAgent<T>(opts: {
       break;
     }
     // The model that answered last goes first; the others stay behind it for a rate limit.
-    const order = model ? [model, ...(opts.models ?? []).filter((m) => m !== model)] : opts.models;
-    const turn = await takeStep({ messages, tools: specs, models: order, reasoningEffort: opts.reasoningEffort, apiKey: opts.apiKey }, opts.deadline);
+    const order = model && opts.models ? [model, ...opts.models.filter((m) => m !== model)] : opts.models;
+    const turn = await takeStep({ messages, tools: specs, models: order, reasoningEffort: opts.reasoningEffort, apiKey: opts.apiKey, agent: opts.agent }, opts.deadline);
     model = turn.model;
     tokens += turn.tokens;
     trace.push(...turn.executed);

@@ -18,6 +18,7 @@ export const POST = route(
     const { text } = await parseBody(req, Body, 10_000);
     const { data, model } = await completeStructured({
       name: "workout_parse",
+      agent: "dayNote",
       schema: WorkoutModelSchema,
       maxTokens: 200,
       messages: [

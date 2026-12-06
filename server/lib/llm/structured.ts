@@ -8,6 +8,7 @@ import {
   type LLMMessage,
   type ModelKind,
   type ResponseFormat,
+  type AgentRole,
 } from "./client.ts";
 
 /** JSON Schema for strict mode: no `$schema`, and every object closed. */
@@ -61,14 +62,16 @@ export async function completeStructured<T>(opts: {
   timeoutMs?: number;
   /** A key for this call only (see CompletionOptions.apiKey). */
   apiKey?: string;
+  /** Which agent is calling (models.ts). */
+  agent: AgentRole;
 }): Promise<{ data: T; model: string }> {
   const kind = opts.kind ?? "text";
-  const base = { kind, temperature: 0.1, maxTokens: opts.maxTokens ?? 800, timeoutMs: opts.timeoutMs ?? 45_000, apiKey: opts.apiKey };
+  const base = { kind, temperature: 0.1, maxTokens: opts.maxTokens ?? 800, timeoutMs: opts.timeoutMs ?? 45_000, apiKey: opts.apiKey, agent: opts.agent };
   const strict: ResponseFormat = {
     type: "json_schema",
     json_schema: { name: opts.name, strict: true, schema: jsonSchemaOf(opts.schema) },
   };
-  const key = `${resolveProvider(kind, opts.apiKey).name}:${kind}`;
+  const key = `${resolveProvider(kind, opts.apiKey, opts.agent).name}:${opts.agent}`;
 
   const ask = async (messages: LLMMessage[]) => {
     if (noJsonSchema.has(key)) return complete({ ...base, messages, responseFormat: { type: "json_object" } });

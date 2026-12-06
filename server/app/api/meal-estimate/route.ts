@@ -43,6 +43,7 @@ export const POST = route(
 
     const { data, model } = await completeStructured({
       name: "meal_estimate",
+      agent: "vision",
       schema: MealModelSchema,
       kind: "vision",
       maxTokens: 700,

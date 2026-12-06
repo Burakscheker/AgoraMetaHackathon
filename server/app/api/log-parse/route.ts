@@ -23,6 +23,7 @@ export const POST = route(
     const { text, tracksTobacco = false } = await parseBody(req, Body, 20_000);
     const { data, model } = await completeStructured({
       name: "daily_log",
+      agent: "dayNote",
       schema: LogModelSchema,
       maxTokens: 300,
       messages: [

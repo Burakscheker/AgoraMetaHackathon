@@ -19,6 +19,7 @@ export const POST = route(
     const { text } = await parseBody(req, Body, 10_000);
     const { data, model } = await completeStructured({
       name: "chat_reply",
+      agent: "router",
       schema: ChatModelSchema,
       maxTokens: 250,
       messages: [

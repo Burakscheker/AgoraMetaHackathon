@@ -56,6 +56,7 @@ Be strict: when unsure, it is not confirmed. Give one short reason each. Answer 
 export async function readReport(text: string): Promise<{ reader: ReaderOutput; model: string }> {
   const { data, model } = await completeStructured({
     name: "lab_reader",
+      agent: "reader",
     schema: ReaderSchema,
     apiKey: process.env.LAB_READER_API_KEY || undefined,
     maxTokens: 900,
@@ -72,6 +73,7 @@ export async function validateReading(text: string, reader: ReaderOutput) {
   const found = reader.values.map((v) => ({ id: v.id, printed: v.printed, unit: v.unit, line: v.line, previous: v.previous }));
   return completeStructured({
     name: "lab_validation2",
+      agent: "verifier",
     schema: ValidatorSchema,
     apiKey: process.env.LAB_VALIDATOR_API_KEY || undefined,
     maxTokens: 700,
@@ -115,6 +117,7 @@ export async function summarize(values: SummaryInput[]): Promise<string | null> 
   try {
     const { data } = await completeStructured({
       name: "lab_summary",
+      agent: "reader",
       schema: SummarySchema,
       apiKey: process.env.LAB_READER_API_KEY || undefined,
       maxTokens: 400,
@@ -127,6 +130,7 @@ export async function summarize(values: SummaryInput[]): Promise<string | null> 
     if (!summary || summary.length > 600 || !summaryNumbersOk(summary, values)) return null;
     const { data: check } = await completeStructured({
       name: "lab_summary_validation2",
+      agent: "verifier",
       schema: SummaryCheckSchema,
       apiKey: process.env.LAB_VALIDATOR_API_KEY || undefined,
       maxTokens: 300,

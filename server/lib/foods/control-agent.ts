@@ -97,6 +97,7 @@ export function controlRunner(): ControlRunner | null {
             return parsed.success ? parsed.data : null;
           },
         },
+        agent: "control",
         reasoningEffort: "low",
         maxSteps: settings.maxSteps,
         deadline: started + settings.budgetMs,
