@@ -11,10 +11,12 @@ import { isOptimal } from './labRanges';
  * days (rules in server/lib/scoring/lab.ts). The server's /api/lab-read reads the PDF with a reader
  * agent and checks every value with a second agent (validation2) and against the report text; only
  * values that pass come back. Without a server, readLab() returns a sample marked `sample: true`.
- * Reading a test does not change the score yet.
+ * A result is kept only when the person taps "Save result" (data/labs.ts): the values and the summary,
+ * never the PDF or its text. Reading or saving a test does not change the score yet.
  */
 
-export type LabId = 'glucose_fasting' | 'hba1c' | 'ldl' | 'hdl' | 'triglycerides';
+export const LAB_IDS = ['glucose_fasting', 'hba1c', 'ldl', 'hdl', 'triglycerides'] as const;
+export type LabId = (typeof LAB_IDS)[number];
 export type LabStatus = 'normal' | 'borderline' | 'risk';
 
 export interface LabValue {
@@ -49,6 +51,10 @@ export interface LabResult {
   summary: string;
   /** 'agents': written by the reader agent and checked by validation2; 'app': written by the app from the values. */
   summaryBy: 'agents' | 'app';
+  /** The models that read and checked the report; absent for the sample and from older servers. */
+  agents?: { reader: string; validator: string };
+  /** True once the person saved this result. */
+  saved?: boolean;
 }
 
 export const LAB_STATUS_LABEL: Record<LabStatus, string> = { normal: 'Normal', borderline: 'Borderline', risk: 'Risk' };
@@ -143,6 +149,7 @@ interface LabReadResponse {
   rejected: { id: LabId; label: string; reason: string }[];
   /** Checked by validation2 and against the values; null if it failed a check (older servers leave it out). */
   summary?: string | null;
+  agents?: { reader: string; validator: string };
 }
 
 /** The picked file as base64 (web: a blob: URL, native: a file:// URI; fetch reads both). */
@@ -173,25 +180,110 @@ export async function readLab(file: PickedFile | null): Promise<LabResult> {
     const why = res.rejected.length ? ` ${res.rejected.map((r) => `${r.label}: ${r.reason}`).join(' ')}` : '';
     throw new Error(`No glucose, HbA1c or cholesterol values could be read and checked in this PDF.${why}`);
   }
-  const values = res.values.map((v) => value(v.id, v.label, v.value, v.unit === '%' ? `${n1(v.value)}%` : `${n0(v.value)} mg/dL`, v.previous));
+  const values = res.values.map((v) => value(v.id, v.label, v.value, displayOf(v.unit, v.value), v.previous));
+  return {
+    ...resultOf(res.date ?? daysAgo(0), res.fasting === 'yes', values),
+    fileName: file.name,
+    rejected: res.rejected.map(({ label, reason }) => ({ label, reason })),
+    summary: res.summary || summaryOf(values),
+    summaryBy: res.summary ? 'agents' : 'app',
+    ...(res.agents ? { agents: res.agents } : {}),
+  };
+}
+
+type LabUnit = 'mg/dL' | '%';
+const displayOf = (unit: LabUnit, v: number) => (unit === '%' ? `${n1(v)}%` : `${n0(v)} mg/dL`);
+
+/** A read result around its values: the points they would earn and what to look at. */
+function resultOf(date: string, fasting: boolean, values: LabValue[]): LabResult {
   const fromValues = values.reduce((s, v) => s + v.points, 0);
   return {
-    date: res.date ?? daysAgo(0),
-    fasting: res.fasting === 'yes',
+    date,
+    fasting,
     validDays: LAB_POINTS.validDays,
     values,
     points: { upload: LAB_POINTS.upload, values: fromValues, improvement: 0, total: LAB_POINTS.upload + fromValues, max: LAB_POINTS.max },
     firstTest: true,
     tip: tipFor(values),
     sample: false,
-    fileName: file.name,
-    rejected: res.rejected.map(({ label, reason }) => ({ label, reason })),
-    summary: res.summary || summaryOf(values),
-    summaryBy: res.summary ? 'agents' : 'app',
+    fileName: null,
+    rejected: [],
+    summary: summaryOf(values),
+    summaryBy: 'app',
   };
 }
 
-// The last result, for the result screen after navigation (not stored yet).
+/**
+ * A result as it is saved (users/{uid}/labs): what was read and checked, and which models did it.
+ * The PDF, its file name and the report text are not part of it.
+ */
+export interface SavedLab {
+  date: string;
+  fasting: boolean;
+  values: { id: LabId; label: string; value: number; unit: LabUnit; status: LabStatus; previous?: number }[];
+  summary: string;
+  summaryBy: 'agents' | 'app';
+  rejected: { label: string; reason: string }[];
+  agents?: { reader: string; validator: string };
+}
+
+/** What is stored of a result; null for the sample, which is not the person's own. */
+export function toSavedLab(result: LabResult): SavedLab | null {
+  if (result.sample || result.values.length === 0) return null;
+  return {
+    date: result.date,
+    fasting: result.fasting,
+    values: result.values.map((v) => ({
+      id: v.id,
+      label: v.label,
+      value: v.value,
+      unit: v.display.endsWith('%') ? '%' : 'mg/dL',
+      status: v.status,
+      ...(v.previous === undefined ? {} : { previous: v.previous }),
+    })),
+    summary: result.summary.slice(0, 600),
+    summaryBy: result.summaryBy,
+    rejected: result.rejected.slice(0, 10).map((r) => ({ label: r.label.slice(0, 60), reason: r.reason.slice(0, 200) })),
+    ...(result.agents ? { agents: { reader: result.agents.reader.slice(0, 80), validator: result.agents.validator.slice(0, 80) } } : {}),
+  };
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * A stored document as a result for the screen; null when it does not hold a readable test. Status
+ * and points are worked out again from the values, so a saved test follows the current ranges.
+ */
+export function fromSavedLab(data: unknown): LabResult | null {
+  if (!isRecord(data) || typeof data.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.date) || !Array.isArray(data.values)) return null;
+  const seen = new Set<string>();
+  const values = data.values.flatMap((raw): LabValue[] => {
+    if (!isRecord(raw) || !finite(raw.value) || raw.value <= 0) return [];
+    const id = LAB_IDS.find((known) => known === raw.id);
+    if (!id || seen.has(id)) return [];
+    seen.add(id);
+    const label = typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, 60) : id;
+    const previous = finite(raw.previous) && raw.previous > 0 ? raw.previous : undefined;
+    return [value(id, label, raw.value, displayOf(raw.unit === '%' ? '%' : 'mg/dL', raw.value), previous)];
+  });
+  if (values.length === 0) return null;
+  const rejected = Array.isArray(data.rejected)
+    ? data.rejected.flatMap((r) => (isRecord(r) && typeof r.label === 'string' && typeof r.reason === 'string' ? [{ label: r.label, reason: r.reason }] : []))
+    : [];
+  const summary = typeof data.summary === 'string' && data.summary.trim() ? data.summary : null;
+  const agents = isRecord(data.agents) && typeof data.agents.reader === 'string' && typeof data.agents.validator === 'string' ? { reader: data.agents.reader, validator: data.agents.validator } : null;
+  return {
+    ...resultOf(data.date, data.fasting === true, values),
+    rejected,
+    ...(summary ? { summary, summaryBy: data.summaryBy === 'agents' ? ('agents' as const) : ('app' as const) } : {}),
+    ...(agents ? { agents } : {}),
+    saved: true,
+  };
+}
+
+// The last result read in this session, for the result screen after navigation. A saved one is read
+// back from data/labs.ts.
 let last: LabResult | null = null;
 export const setLastLab = (r: LabResult) => {
   last = r;
