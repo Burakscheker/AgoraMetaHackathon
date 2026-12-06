@@ -8,7 +8,7 @@ import { useSignedIn } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { n0, signed } from '@/lib/format';
 import { watchDays } from '@/services/health';
-import { HORIZONS, LEVERS, MIN_DAYS, projectScore } from '@/services/projection';
+import { HORIZONS, LEVERS, MIN_DAYS, projectScore, resultTiles } from '@/services/projection';
 import type { Horizon, Lever, Projection } from '@/services/projection';
 import { FanChart } from '@/ui/charts';
 import { BackLink, Button, Card, Chip, EmptyState, H2, Notice, Screen, Segmented, Small, useFlash } from '@/ui/components';
@@ -136,13 +136,17 @@ export default function FutureScreen() {
             </Card>
             <Small>Dark band: the middle 50% of outcomes. Light band: 80%. The dashed line is your score today.</Small>
 
-            {end ? (
-              <Notice>
-                {`${capitalize(span)} your score will most likely be ${n0(end.now[0])}–${n0(end.now[4])} (median ${n0(end.now[2])}). `}
-                {gain >= 1
-                  ? `${chosen.change}: ${n0(end.changed[0])}–${n0(end.changed[4])} (median ${n0(end.changed[2])}), ${signed(gain)} points.`
-                  : 'You already do this on your recent days, so it makes no difference to your score. Try another one.'}
-              </Notice>
+            {end && gain >= 1 ? (
+              <View style={[styles.tiles, busy && { opacity: 0.5 }]}>
+                {resultTiles(result, lever, horizon).map((t) => (
+                  <View key={t.label} style={styles.tile}>
+                    <Text style={num(26, 'semibold')}>{t.value}</Text>
+                    <Text style={typo.small}>{t.label}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : end ? (
+              <Notice>You already do this on your recent days, so it makes no difference to your score. Try another one.</Notice>
             ) : null}
 
             {end && gain >= 1 ? (
@@ -163,13 +167,14 @@ export default function FutureScreen() {
   );
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const styles = StyleSheet.create({
   content: { paddingTop: S.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
   loading: { minHeight: 120, alignItems: 'center', justifyContent: 'center' },
   twin: { gap: S.xs },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.lg },
+  tile: { flexGrow: 1, flexBasis: '40%', gap: 2, paddingVertical: S.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
   story: { gap: S.sm, alignItems: 'flex-start', backgroundColor: C.paleYellow, borderColor: C.yellow },
   storyLabel: { ...typo.smallMedium, color: C.mute },
 });

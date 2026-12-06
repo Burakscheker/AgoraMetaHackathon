@@ -1,6 +1,6 @@
 import type { BodyInput, DayInput } from '@/data/types';
 
-import { n1 } from '@/lib/format';
+import { n0, n1, signed, water } from '@/lib/format';
 
 import { apiPost } from './api';
 
@@ -20,6 +20,10 @@ export interface Projection {
   now: Quantiles[];
   changed: Quantiles[];
   dayMean: { now: number; changed: number };
+  /** Changed minus current score at the horizon, path by path. */
+  gain: Quantiles;
+  /** The change per day in the person's units (hours, steps, ml, cigarettes, drinks); null if never logged. */
+  effect: { perDay: number; loggedDays: number } | null;
   max: number;
   basedOnDays: number;
 }
@@ -49,3 +53,47 @@ export const projectScore = (args: {
   lever: Lever;
   horizon: Horizon;
 }) => apiPost<Projection>('/score/project', args);
+
+export interface ResultTile {
+  value: string;
+  label: string;
+}
+
+const big = (n: number) => (n >= 1_000_000 ? `${n1(n / 1_000_000, 1, true)} M` : n0(n));
+
+/**
+ * The cards under the two charts: what the change asks for a day, what it adds up to over the horizon,
+ * the points it gains and the score it leads to. The first two come from the person's own logged days.
+ */
+export function resultTiles(p: Projection, lever: Lever, horizon: Horizon): ResultTile[] {
+  const over = `over ${HORIZONS.find((h) => h.value === horizon)?.label ?? ''}`;
+  const span = HORIZONS.find((h) => h.value === horizon)?.span ?? '';
+  const end = { now: p.now[p.now.length - 1], changed: p.changed[p.changed.length - 1] };
+  const tiles: ResultTile[] = [];
+  const per = p.effect?.perDay ?? 0;
+  if (per > 0) {
+    const total = per * horizon;
+    switch (lever) {
+      case 'sleep':
+        tiles.push({ value: `+${n0(per * 60)} min`, label: 'more sleep a night' }, { value: `+${n0(total)} h`, label: `more sleep ${over}` });
+        break;
+      case 'steps':
+        tiles.push({ value: `+${n0(per)}`, label: 'more steps a day' }, { value: `+${big(total)}`, label: `more steps ${over}` });
+        break;
+      case 'water':
+        tiles.push({ value: `+${water(per)}`, label: 'more water a day' }, { value: `+${water(total)}`, label: `more water ${over}` });
+        break;
+      case 'smoke_less':
+        tiles.push({ value: `−${n1(per, 1, true)}`, label: 'fewer cigarettes a day' }, { value: big(total), label: `fewer cigarettes ${over}` });
+        break;
+      case 'no_alcohol':
+        tiles.push({ value: `−${n1(per * 7, 1, true)}`, label: 'fewer drinks a week' }, { value: big(total), label: `fewer drinks ${over}` });
+        break;
+    }
+  }
+  tiles.push(
+    { value: `${signed(p.gain[0])} to ${signed(p.gain[4])}`, label: `points ${span}, from this change alone` },
+    { value: `${n0(end.changed[0])}–${n0(end.changed[4])}`, label: `your score ${span} with it (now ${n0(end.now[0])}–${n0(end.now[4])})` },
+  );
+  return tiles;
+}

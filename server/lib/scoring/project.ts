@@ -27,6 +27,42 @@ export interface Projection {
   changed: Quantiles[];
   /** Mean day score over the drawn days, without and with the change. */
   dayMean: { now: number; changed: number };
+  /** Changed minus current score at the horizon, path by path: the gain from the change alone. */
+  gain: Quantiles;
+  /** How much the change asks for, per day, from the days that logged it; null when none did. */
+  effect: Effect | null;
+}
+
+/**
+ * The change itself in the person's own units, averaged over the days that logged the habit:
+ * hours of sleep, steps or ml of water added, cigarettes or drinks dropped.
+ * A day that did not log it is left out: the score treats it as neutral, so it says nothing here.
+ */
+export interface Effect {
+  perDay: number;
+  loggedDays: number;
+}
+
+export function leverEffect(days: readonly DayInput[], lever: Lever, targets: Targets): Effect | null {
+  const amount = (d: DayInput): number | null => {
+    const c = applyLever(d, lever, targets);
+    switch (lever) {
+      case "sleep":
+        return d.sleep ? (c.sleep?.hours ?? 0) - d.sleep.hours : null;
+      case "steps":
+        return d.activity ? (c.activity?.steps ?? 0) - d.activity.steps : null;
+      case "water":
+        return d.waterMl !== undefined ? (c.waterMl ?? 0) - d.waterMl : null;
+      case "smoke_less":
+        return d.tobacco ? d.tobacco.cigarettes - (c.tobacco?.cigarettes ?? 0) : null;
+      case "no_alcohol":
+        // The day carries the last 7 days' drinks; a seventh of them per day.
+        return d.alcohol ? d.alcohol.drinksLast7Days / 7 : null;
+    }
+  };
+  const logged = days.map(amount).filter((v): v is number => v !== null);
+  if (logged.length === 0) return null;
+  return { perDay: Math.round((logged.reduce((a, b) => a + b, 0) / logged.length) * 100) / 100, loggedDays: logged.length };
 }
 
 const SLEEP_HOURS = 7.5;
@@ -81,6 +117,7 @@ export function project(
   const at = [...marks].sort((a, b) => a - b);
   const now: number[][] = at.map(() => []);
   const changed: number[][] = at.map(() => []);
+  const gain: number[] = [];
   const rand = random(opts.seed ?? 20261206);
   let sumNow = 0;
   let sumChanged = 0;
@@ -95,7 +132,10 @@ export function project(
         changed[mark].push(b);
         mark++;
       }
-      if (t === horizon) break;
+      if (t === horizon) {
+        gain.push(b - a);
+        break;
+      }
       const k = Math.floor(rand() * days.length);
       const dayA = dayScore(days[k], { ...ctx, currentScore: a }, cfg).total;
       const dayB = dayScore(changedDays[k], { ...ctx, currentScore: b }, cfg).total;
@@ -111,5 +151,7 @@ export function project(
     now: now.map(quantiles),
     changed: changed.map(quantiles),
     dayMean: { now: Math.round((sumNow / steps) * 10) / 10, changed: Math.round((sumChanged / steps) * 10) / 10 },
+    gain: quantiles(gain),
+    effect: leverEffect(days, opts.lever, ctx.targets),
   };
 }

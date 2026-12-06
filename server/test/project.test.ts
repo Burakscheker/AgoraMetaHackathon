@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { EXAMPLE_CONFIG as cfg } from "../lib/scoring/config.ts";
 import { dayScore } from "../lib/scoring/day.ts";
-import { applyLever, project } from "../lib/scoring/project.ts";
+import { applyLever, leverEffect, project } from "../lib/scoring/project.ts";
 import { defaultTargets } from "../lib/scoring/targets.ts";
 import type { BodyInput, DayInput } from "../lib/scoring/types.ts";
 
@@ -57,5 +57,24 @@ describe("score projection", () => {
 
   test("the same request gives the same picture", () => {
     assert.deepEqual(run("steps"), run("steps"));
+  });
+
+  test("the gain is the change alone: positive, and the gap between the two medians", () => {
+    const p = run("sleep", 365);
+    const [lo, , mid, , hi] = p.gain;
+    assert.ok(lo >= 0, "a change never costs points on the same days");
+    assert.ok(lo <= mid && mid <= hi);
+    assert.ok(Math.abs(mid - (p.changed.at(-1)![2] - p.now.at(-1)![2])) < 15);
+  });
+
+  test("the effect counts only the days that logged the habit", () => {
+    // Sleep 5.5, 6.5, 7, 5 -> up to 7.5: 2 + 1 + 0.5 + 2.5 over 4 nights.
+    assert.deepEqual(leverEffect(days, "sleep", targets), { perDay: 1.5, loggedDays: 4 });
+    // Cigarettes 8, 6, 9, 10 -> 4, 3, 5, 5 dropped.
+    assert.deepEqual(leverEffect(days, "smoke_less", targets), { perDay: 4.25, loggedDays: 4 });
+    // Only the fourth day logged alcohol: 6 drinks over its 7 days.
+    assert.deepEqual(leverEffect(days, "no_alcohol", targets), { perDay: 0.86, loggedDays: 1 });
+    assert.equal(leverEffect([{ waterMl: 5000 }], "water", targets)?.perDay, 0, "already above the target");
+    assert.equal(leverEffect([{ waterMl: 900 }, {}], "steps", targets), null, "nobody logged steps");
   });
 });
