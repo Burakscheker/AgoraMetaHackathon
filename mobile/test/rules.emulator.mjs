@@ -64,6 +64,20 @@ await expect('deny', 'B overwrites A’s profile', setDoc(doc(B.db, 'users', A.u
 await expect('deny', 'B starts with 500 points', setDoc(doc(B.db, 'users', B.uid), profile('B', 500)));
 await expect('allow', 'B creates own profile', setDoc(doc(B.db, 'users', B.uid), profile('B')));
 
+console.log('own foods, blood tests and the shared food cache');
+const myFood = { name: 'Ülker Albeni', foodId: 'web:ulker_albeni', unit: 'adet', gramsPerUnit: 40, per100: { kcal: 496 }, uses: 1, updatedAt: serverTimestamp() };
+const lab = { date: '2026-11-28', fasting: true, values: [{ id: 'ldl', value: 142, unit: 'mg/dL', status: 'borderline' }], createdAt: serverTimestamp() };
+await expect('allow', 'A saves an own food', setDoc(doc(A.db, 'users', A.uid, 'myFoods', 'ulker_albeni'), myFood));
+await expect('allow', 'A reads own food', getDoc(doc(A.db, 'users', A.uid, 'myFoods', 'ulker_albeni')));
+await expect('deny', 'B reads A’s own food', getDoc(doc(B.db, 'users', A.uid, 'myFoods', 'ulker_albeni')));
+await expect('deny', 'B writes into A’s own foods', setDoc(doc(B.db, 'users', A.uid, 'myFoods', 'x'), myFood));
+await expect('allow', 'A saves a blood test', setDoc(doc(A.db, 'users', A.uid, 'labs', 'l1'), lab));
+await expect('allow', 'A reads own blood test', getDoc(doc(A.db, 'users', A.uid, 'labs', 'l1')));
+await expect('deny', 'B reads A’s blood test', getDoc(doc(B.db, 'users', A.uid, 'labs', 'l1')));
+await expect('deny', 'B writes into A’s blood tests', setDoc(doc(B.db, 'users', A.uid, 'labs', 'l2'), lab));
+await expect('deny', 'A reads the shared food cache', getDoc(doc(A.db, 'foodCache', 'ulker_albeni')));
+await expect('deny', 'A writes to the shared food cache', setDoc(doc(A.db, 'foodCache', 'ulker_albeni'), { food: myFood, checkedAt: 1 }));
+
 console.log('posts and likes');
 const post = await addDoc(collection(A.db, 'posts'), postBody(A.uid));
 const postRef = (db) => doc(db, 'posts', post.id);

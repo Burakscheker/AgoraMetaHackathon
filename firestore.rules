@@ -18,10 +18,16 @@ service cloud.firestore {
       allow create: if isOwner(uid) && request.resource.data.points == 0;
       allow update: if isOwner(uid);
 
-      // Nights, meals, events, settings: private to the owner.
+      // Nights, meals, own foods (myFoods), blood tests (labs), events, settings: private to the owner.
       match /{collection}/{docId} {
         allow read, write: if isOwner(uid);
       }
+    }
+
+    // Checked food findings shared by everyone (server/lib/foods/cache.ts). Only the server reads and
+    // writes it, through the Admin SDK, which these rules do not apply to.
+    match /foodCache/{foodKey} {
+      allow read, write: if false;
     }
 
     match /posts/{postId} {
