@@ -107,3 +107,15 @@ test("statusOf and isOptimal follow the shown ranges", () => {
   assert.equal(isOptimal("hdl", 48), false);
   assert.equal(isOptimal("glucose_fasting", 94), false);
 });
+
+test("a value copied with its unit is still read", () => {
+  // The reader sometimes puts the unit into the number: "104 mg/dL", "5,4 %".
+  const r = checkAgainstText(REPORT, v("glucose_fasting", "94 mg/dL", ""));
+  assert.deepEqual(r, { ok: true, value: { id: "glucose_fasting", label: "Fasting glucose", value: 94, unit: "mg/dL" } });
+  assert.equal(checkAgainstText(REPORT, v("hba1c", "5,4 %", "%")).ok, true);
+  assert.equal(checkAgainstText(REPORT, v("ldl", "142 mg/dL", "mg/dL")).ok, true);
+  assert.equal(checkAgainstText(REPORT, v("hdl", "48mg/dL", "mg/dL")).ok, true);
+  assert.equal(checkPrevious(REPORT, { ...v("ldl", "142 mg/dL", "mg/dL"), previous: "151 mg/dL" }), 151);
+  // Still one number: a range or two numbers are not.
+  assert.equal(checkAgainstText(REPORT, v("glucose_fasting", "70 - 100 mg/dL", "")).ok, false);
+});

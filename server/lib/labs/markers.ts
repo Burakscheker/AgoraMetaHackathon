@@ -105,6 +105,18 @@ export function parsePrinted(printed: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * The number part of what the reader copied, and its unit: "104 mg/dL" → "104" and "mg/dL",
+ * "5,4 %" → "5,4" and "%". A unit written next to the number is used when the unit field is empty;
+ * the number part may not have anything else around it. Null if it does not start with a number.
+ */
+export function splitPrinted(printed: string, unit: string): { number: string; unit: string } | null {
+  const m = printed.trim().match(/^(\d[\d.,]*)\s*([a-zA-Z%µμ/][\w%µμ/ ()]*)?$/);
+  if (!m) return null;
+  const written = (m[2] ?? "").trim();
+  return { number: m[1].replace(/[.,]$/, ""), unit: unit.trim() || written };
+}
+
 const squash = (s: string) => s.toLocaleLowerCase("tr").replace(/[\s.:_()]/g, "");
 const normUnit = (u: string) => u.toLowerCase().replace(/\s/g, "").replace("mg/dl", "mg/dl");
 
@@ -138,13 +150,14 @@ export type Rejection = { id: LabId; label: string; reason: string };
  */
 export function checkAgainstText(text: string, v: ReaderOutput["values"][number]): { ok: true; value: CheckedValue } | { ok: false; reason: string } {
   const m = MARKERS[v.id];
-  const n = parsePrinted(v.printed);
-  if (n === null) return { ok: false, reason: `"${v.printed}" is not a single number.` };
-  const converted = toAppUnit(v.id, n, v.unit);
-  if (converted === null) return { ok: false, reason: `Unknown unit "${v.unit}".` };
+  const split = splitPrinted(v.printed, v.unit);
+  const n = split && parsePrinted(split.number);
+  if (!split || n === null) return { ok: false, reason: `"${v.printed}" is not a single number.` };
+  const converted = toAppUnit(v.id, n, split.unit);
+  if (converted === null) return { ok: false, reason: `Unknown unit "${split.unit}".` };
   if (converted < m.plausible[0] || converted > m.plausible[1]) return { ok: false, reason: `${converted.toFixed(1)} ${m.unit} is outside the possible range.` };
 
-  if (!printedNear(text, v.id, v.printed)) return { ok: false, reason: `${v.printed} was not found next to "${m.label}" in the report.` };
+  if (!printedNear(text, v.id, split.number)) return { ok: false, reason: `${split.number} was not found next to "${m.label}" in the report.` };
 
   const value = v.id === "hba1c" ? Math.round(converted * 10) / 10 : Math.round(converted);
   return { ok: true, value: { id: v.id, label: m.label, value, unit: m.unit } };
@@ -161,11 +174,13 @@ export function printedNear(text: string, id: LabId, printed: string): boolean {
 
 /** The earlier result, in the app's unit, if it parses, is plausible and is printed next to the marker; else undefined. */
 export function checkPrevious(text: string, v: ReaderOutput["values"][number]): number | undefined {
-  const printed = v.previous?.trim();
-  if (!printed || printed === v.printed.trim()) return undefined;
+  const split = v.previous?.trim() ? splitPrinted(v.previous, v.unit) : null;
+  const current = splitPrinted(v.printed, v.unit);
+  if (!split || split.number === current?.number) return undefined;
+  const printed = split.number;
   const n = parsePrinted(printed);
   if (n === null) return undefined;
-  const converted = toAppUnit(v.id, n, v.unit);
+  const converted = toAppUnit(v.id, n, split.unit);
   const m = MARKERS[v.id];
   if (converted === null || converted < m.plausible[0] || converted > m.plausible[1]) return undefined;
   if (!printedNear(text, v.id, printed)) return undefined;

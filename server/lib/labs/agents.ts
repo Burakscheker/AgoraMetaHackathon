@@ -38,7 +38,7 @@ const READER_SYSTEM = `You read blood-test reports (Turkish or English) and copy
 ${names}
 
 Rules:
-- Copy each number exactly as printed (keep a comma decimal as a comma) with its unit as printed, and copy the whole report line it is on.
+- printed: the number only, exactly as printed (keep a comma decimal as a comma), without the unit. unit: the unit as printed. line: the whole report line it is on.
 - Only the patient's result: never the reference range, the previous result or a limit.
 - If a value is not in the report, leave it out. Never guess or calculate one.
 - previous: if the report also prints an earlier result for the same test (a "previous result" / "önceki sonuç" column or line), copy that number exactly as printed; otherwise "".
