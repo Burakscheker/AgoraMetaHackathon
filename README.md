@@ -92,6 +92,8 @@ Types: [`mobile/src/data/types.ts`](mobile/src/data/types.ts). Clock times are h
 - `POST /api/meal-text`: the same for a typed meal.
 - **Calorie agent** (`lib/foods/agent.ts`): foods the table lacks (branded snacks, chain-restaurant items) are looked up by a model with tools: Groq's built-in web search, Open Food Facts and a calculator. The code then checks every value it returns (physical limits, energy against macros, single-unit weight) before it reaches the meal; whatever fails stays "not in the list".
 - `POST /api/log-parse`: a free-text daily note to sleep, activity, water, tobacco and alcohol, with personal identifiers masked first.
+- `POST /api/score/project`: the score projection behind the app's "Böyle devam edersen" screen (from the HealthOps demo's two-futures idea, rebuilt on the health score). It runs the real engine forward over days drawn from the person's recent closed days, with and without one change of habit, and returns only score ranges (10th to 90th percentile).
+- `POST /api/chat-reply`: sorts a chat message into a meal, a manual entry (sleep, water, steps, tobacco, alcohol are entered by hand on the app's Günlük kayıt screen), exercise, a score question, small talk, a medical question or off topic. The model writes a reply only for small talk, two sentences at most; recipes, code and anything else off topic get the app's fixed refusal.
 - `POST /api/score/initial` and `POST /api/score/day`: the health score engine in `lib/scoring`. The sign-up survey (body, tobacco, six lifestyle questions) gives the starting score out of 1000; each daily check-in (a free-text note read by `/api/log-parse`, plus the day's photographed meals and last night's sleep) gives a day score, and the overall score moves 7% of the way towards it. The weights stay on the server; only scores leave it.
 
 ```bash
@@ -114,7 +116,7 @@ Screens call `recordActivity(uid, { type, meta })` from [`mobile/src/services/sc
 ## Model Usage
 
 - **Model:** Meta Muse Glimmer 30B (open weights) is the target, through OpenRouter.
-- **Role in the product:** reading. It recognizes foods and portions in a meal photo (Glimmer reads images) and turns a free-text daily note into sleep, steps, water, tobacco and alcohol values, with follow-up questions for what is missing.
+- **Role in the product:** reading. It recognizes foods and portions in a meal photo (Glimmer reads images) or a typed meal, and sorts chat messages, answering small talk in a sentence or two. Sleep, water, steps, tobacco and alcohol are entered by hand.
 - **What it does not do:** it produces no number the user sees as a result. Nutrition values come from the food table in `server/lib/foods`, and the health score from the engine in `server/lib/scoring`. Personal identifiers are masked and photo metadata is stripped before anything reaches the model.
 - **The one exception, checked:** the calorie agent brings values from labels and the web for foods missing from the table. They pass code checks first, and the meal shows their source.
 - **In this build:**

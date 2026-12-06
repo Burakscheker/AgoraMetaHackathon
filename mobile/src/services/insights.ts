@@ -1,5 +1,5 @@
 import type { DayDoc, HealthSetupDoc, LogEntry } from '@/data/types';
-import { dur, n0, signed, water } from '@/lib/format';
+import { dur, n0, n1, signed, water } from '@/lib/format';
 
 /**
  * The chat's answers about the score, written from the person's own closed days. No model is
@@ -91,7 +91,7 @@ export function bestNextStep(days: readonly DayDoc[], setup: HealthSetupDoc | nu
       return 'Beslenme son günlerde en zayıf kalemin. Öğünlerini fotoğrafla ya da yazarak kaydet; sebze, meyve ve lif beslenme puanını en çok artıranlar.';
     case 'tobacco':
       return setup?.tobaccoBaselinePerDay
-        ? `Sigara son günlerde en zayıf kalemin. Başlangıçtaki günde ${setup.tobaccoBaselinePerDay} sigaranın altında kalan her gün puan getirir; bugün bir tane azaltmak bile sayılır.`
+        ? `Sigara son günlerde en zayıf kalemin. Başlangıçtaki günde ${n1(setup.tobaccoBaselinePerDay, 1, true)} sigaranın altında kalan her gün puan getirir; bugün bir tane azaltmak bile sayılır.`
         : 'Sigara son günlerde en zayıf kalemin. Bugün bir tane azaltmak bile sayılır.';
     case 'alcohol':
       return 'Alkol son günlerde en zayıf kalemin. Bu hafta alkolsüz geçen her gün bu kalemi toparlar.';

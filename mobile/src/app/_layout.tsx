@@ -63,6 +63,8 @@ function RootStack() {
         {/* Full-screen steps without the tab bar. */}
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         <Stack.Screen name="chat" />
+        <Stack.Screen name="log" />
+        <Stack.Screen name="future" />
         <Stack.Screen name="camera" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.viewfinder } }} />
         {/* Earlier screens: no longer linked from the tabs, still reachable by URL. */}
         <Stack.Screen name="post/new" options={{ presentation: 'modal', ...header, title: 'Yeni paylaşım' }} />
