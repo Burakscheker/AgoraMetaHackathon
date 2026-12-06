@@ -9,6 +9,7 @@ import { freshDelta, useFriendsRanking } from '@/data/useRanking';
 import { useToday } from '@/lib/useToday';
 import { MetalCard } from '@/features/you/MetalCard';
 import { METRIC_IDS, SLEEP_TARGET_H, useMetricSeries } from '@/features/you/metrics';
+import { ProjectionSection } from '@/features/you/ProjectionSection';
 import { SparkCard } from '@/features/you/SparkCard';
 import { useLabUpload } from '@/features/you/useLabUpload';
 import { useSignedIn } from '@/lib/auth';
@@ -279,6 +280,8 @@ export default function YouScreen() {
           ))}
         </ScrollView>
       </Section>
+
+      <ProjectionSection />
     </Screen>
   );
 }
