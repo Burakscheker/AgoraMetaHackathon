@@ -174,6 +174,13 @@ describe("tier 1: the rules", () => {
     assert.equal(checkMeal(estimate.items)[0].review, "auto");
   });
 
+  test("the same food twice in one meal is asked about once", () => {
+    const items = checkMeal(estimateOf([pick("ayran", "", "glass", 1), pick("ayran", "", "glass", 1)]).items);
+    assert.deepEqual(items.map((i) => i.review), ["auto", "ask"]);
+    assert.ok(items[1].flags?.includes("duplicate"));
+    assert.match(items[1].question ?? "", /twice/);
+  });
+
   test("a line over the limit is asked about, with a question that fits", () => {
     const [item] = checkMeal(estimateOf([pick("lahmacun", "", "piece", 10)]).items);
     assert.ok(item.kcal > CHECK_LIMITS.itemKcal);

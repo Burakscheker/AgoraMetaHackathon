@@ -21,11 +21,11 @@ export const CHECK_LIMITS = {
   usualFactor: 2,
 } as const;
 
-export const FLAGS = ["low_confidence", "found_online", "large_item", "large_meal", "unusual_amount", "personal_differs", "adjusted"] as const;
+export const FLAGS = ["low_confidence", "found_online", "large_item", "large_meal", "unusual_amount", "personal_differs", "adjusted", "duplicate"] as const;
 export type Flag = (typeof FLAGS)[number];
 
 /** Flags that need an answer; the others only mark the line. */
-const ASKS: readonly string[] = ["large_item", "large_meal", "unusual_amount", "personal_differs"];
+const ASKS: readonly string[] = ["large_item", "large_meal", "unusual_amount", "personal_differs", "duplicate"];
 
 const MAX_QUESTION = 120;
 
@@ -50,6 +50,7 @@ export function questionFor(item: EstimatedItem, flags: readonly string[], ctx: 
   if (flags.includes("unusual_amount") && ctx.usual !== null) return `You usually have ${ctx.usual} of ${name}; this says ${item.amount}. Is that right?`.slice(0, MAX_QUESTION);
   if (flags.includes("large_item")) return `${name} comes to ${item.kcal} kcal. Is the portion right?`.slice(0, MAX_QUESTION);
   if (flags.includes("personal_differs")) return `Your saved values for ${name} differ a lot from the food table. Check them.`.slice(0, MAX_QUESTION);
+  if (flags.includes("duplicate")) return `${name} is in this meal twice. Keep both?`.slice(0, MAX_QUESTION);
   if (flags.includes("large_meal")) return `This meal adds up to ${Math.round(ctx.mealKcal)} kcal. Is every portion right?`;
   return `Check ${name} before you save.`.slice(0, MAX_QUESTION);
 }
@@ -78,6 +79,13 @@ export function checkMeal(items: readonly EstimatedItem[], personal: readonly Pe
     const largest = items.reduce((best, item, i) => (item.kcal > items[best].kcal ? i : best), 0);
     if (!flagged[largest].includes("large_meal")) flagged[largest].push("large_meal");
   }
+  // The same food twice in one meal is usually one food read twice (a photo, or "rice ... and rice").
+  const seen = new Set<string>();
+  items.forEach((item, i) => {
+    const key = item.foodId || baseName(item).toLowerCase();
+    if (key && seen.has(key) && !flagged[i].includes("duplicate")) flagged[i].push("duplicate");
+    seen.add(key);
+  });
   return items.map((item, i) => {
     const flags = flagged[i];
     const review = reviewOf(flags);

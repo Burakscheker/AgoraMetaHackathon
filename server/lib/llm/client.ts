@@ -50,7 +50,11 @@ export function resolveProvider(kind: ModelKind, apiKey?: string, role?: AgentRo
 }
 type Provider = ReturnType<typeof resolveProvider>;
 
-export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } }
+  /** A PDF as a data URL (OpenRouter); Muse Spark reads scanned pages itself. */
+  | { type: "file"; file: { filename: string; file_data: string } };
 
 export interface ToolCall {
   id: string;

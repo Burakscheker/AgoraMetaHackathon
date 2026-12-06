@@ -1,5 +1,6 @@
 import "server-only";
 import { extractText, getDocumentProxy } from "unpdf";
+import { z } from "zod";
 import { ApiError } from "../http.ts";
 import { completeStructured } from "../llm/structured.ts";
 import { focusText, LAB_IDS, MARKERS, ReaderSchema, SummaryCheckSchema, SummarySchema, summaryNumbersOk, ValidatorSchema, type CheckedValue, type ReaderOutput } from "./markers.ts";
@@ -16,7 +17,8 @@ import { focusText, LAB_IDS, MARKERS, ReaderSchema, SummaryCheckSchema, SummaryS
 const MAX_TEXT = 14_000;
 const MAX_PAGES = 10;
 
-export async function pdfText(bytes: Uint8Array): Promise<string> {
+/** The PDF's own text, or null when it has none (a scan): then transcribeScan reads the pages. */
+export async function pdfText(bytes: Uint8Array): Promise<string | null> {
   let text: string;
   try {
     const pdf = await getDocumentProxy(bytes);
@@ -28,7 +30,39 @@ export async function pdfText(bytes: Uint8Array): Promise<string> {
     throw new ApiError(400, "BAD_PDF", "Could not open the PDF. Upload the report as the lab sent it.");
   }
   text = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
-  if (text.length < 40) throw new ApiError(422, "NO_TEXT", "This PDF has no text in it (it may be a scan). Upload the PDF the lab sent, not a photo of it.");
+  if (text.length < 40) return null;
+  return focusText(text, MAX_TEXT);
+}
+
+const ScanSchema = z.object({ text: z.string() });
+
+/**
+ * A scanned report: the reader model copies the pages out as plain text, which then goes through the
+ * same reader, validator and number checks as a text PDF (the checks compare against this copy).
+ */
+export async function transcribeScan(base64: string): Promise<string> {
+  const { data } = await completeStructured({
+    name: "lab_scan_transcript",
+    agent: "reader",
+    schema: ScanSchema,
+    maxTokens: 3000,
+    timeoutMs: 60_000,
+    messages: [
+      {
+        role: "system",
+        content: "You copy the text of a scanned blood-test report exactly as printed, line by line, table rows on one line each, numbers and units unchanged. Do not add, correct or explain anything. Answer with a JSON object only: {\"text\": \"...\"}.",
+      },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Copy this report's text." },
+          { type: "file", file: { filename: "report.pdf", file_data: `data:application/pdf;base64,${base64}` } },
+        ],
+      },
+    ],
+  });
+  const text = data.text.replace(/[ \t]+/g, " ").trim();
+  if (text.length < 40) throw new ApiError(422, "NO_TEXT", "Could not read this scan. Upload the PDF the lab sent, or a sharper scan.");
   return focusText(text, MAX_TEXT);
 }
 

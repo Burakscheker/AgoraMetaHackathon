@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApiError, LLM_LIMIT, methodNotAllowed, parseBody, preflight, route } from "@/lib/http";
-import { pdfText, readReport, summarize, validateReading } from "@/lib/labs/agents";
+import { pdfText, readReport, summarize, transcribeScan, validateReading } from "@/lib/labs/agents";
 import { checkDate, combine, isOptimal, statusOf } from "@/lib/labs/markers";
 
 const Body = z.object({
@@ -21,7 +21,8 @@ export const POST = route(
     const bytes = Buffer.from(base64, "base64");
     if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") throw new ApiError(400, "BAD_PDF", "Only PDF files are accepted.");
 
-    const text = await pdfText(new Uint8Array(bytes));
+    const ownText = await pdfText(new Uint8Array(bytes));
+    const text = ownText ?? (await transcribeScan(base64));
     const { reader, model: readerModel } = await readReport(text);
     const { data: validator, model: validatorModel } = await validateReading(text, reader);
     const { values, rejected } = combine(text, reader, validator);
@@ -35,6 +36,8 @@ export const POST = route(
       /** Written by the reader agent and checked by validation2 and against the values; null if it failed a check. */
       summary,
       agents: { reader: readerModel, validator: validatorModel },
+      /** "text": numbers checked against the PDF's own text; "scan": against the reader's copy of a scanned report. */
+      source: ownText ? "text" : "scan",
     });
   },
   { limit: LLM_LIMIT },
