@@ -8,23 +8,30 @@ import { friendlyError } from '@/lib/errors';
 import { firstName, n0, n1, signed } from '@/lib/format';
 import { estimateMealText } from '@/services/ai';
 import { SERVER_URL } from '@/services/api';
-import { closeDay, getDay, getHealthSetup, parseDayNote } from '@/services/health';
+import { closeDay, getDay, getHealthSetup } from '@/services/health';
 import { afterAdd, bestNextStep, explainChange, weekSummary } from '@/services/insights';
 import { totalsOf } from '@/services/portions';
 import { recordActivity } from '@/services/scoring';
 import { answerFollowUp, pendingFollowUps } from '@/services/survey';
 
+import { classifyMessage, GREETING_REPLY } from './classify';
 import { busy, current, ensure, findMessage, patchConfirm, patchFollowUp, post, say, update } from './store';
 
 /**
- * What the assistant answers. No model writes the replies: questions about the score are answered
- * from the person's closed days (services/insights.ts), and notes are read by the server
- * (log-parse and meal-text) and shown for confirmation before anything is saved.
+ * What the assistant answers. The server only sorts a message (chat-reply) and reads meals
+ * (meal-text); the one thing a model writes is a reply to small talk. Questions about the score are
+ * answered from the person's closed days (services/insights.ts), meals are shown for confirmation
+ * before anything is saved, and sleep, water and the like are entered by hand on the daily log.
  */
 
-export const LOG_PROMPT = 'Ne yedin, ne içtin? Yaz, kaydedeyim. Örneğin: öğlen mercimek çorbası ve 2 dilim ekmek, 2 bardak su.';
-const NOT_UNDERSTOOD =
-  'Bunu kayıt olarak anlayamadım. Yediklerini, içtiğin suyu, adım, uyku, sigara ya da alkolü yazabilirsin; skorunla ilgili soru da sorabilirsin.';
+export const LOG_PROMPT = 'Ne yedin, ne içtin? Yaz, kaydedeyim. Örneğin: öğlen mercimek çorbası, 2 dilim ekmek ve bir ayran.';
+const NOT_UNDERSTOOD = 'Bunu anlayamadım. Ne yediğini yazabilir ya da skorunla ilgili bir şey sorabilirsin.';
+const NO_FOOD = 'Bu mesajda kaydedecek bir yiyecek bulamadım. Ne yediğini yazarsan (ör. 2 dilim ekmek, bir ayran) karta eklerim.';
+const OFF_TOPIC = 'Bu konuda yardımcı olamıyorum. Ben yediklerini kaydetmek, günlük kayıtların ve sağlık skorun için buradayım.';
+const MEDICAL = 'İlaç, doz ve teşhis konusunda yardımcı olamam; bunun için doktoruna danış. Alışkanlıklarınla ilgili her şeyi sorabilirsin.';
+const MANUAL_HINT = 'Uyku, su, adım, sigara ve alkolü Günlük kayıt ekranından elle giriyoruz; birkaç dokunuş sürer.';
+const MANUAL_ALSO = 'Yemekleri karta ekledim. Uyku, su ve diğerlerini Günlük kayıt ekranından girebilirsin.';
+const EXERCISE_HINT = 'Egzersizi Workout sekmesinden ekleyebilirsin; türüne ve süresine göre kalorisi de hesaplanır.';
 const SETUP_FIRST = 'Önce başlangıç sorularını cevaplayalım: skorun ve günlük hedeflerin onlardan hesaplanıyor.';
 const NOT_CONNECTED = 'Sunucu bağlı değil, bu yüzden skorun hesaplanamıyor. mobile/.env içine EXPO_PUBLIC_AI_URL ekleyip uygulamayı yeniden başlat.';
 const FOLLOW_UP_KEY = 'agora.followup.asked';
@@ -183,29 +190,58 @@ async function reply(uid: string, ctx: Live, text: string): Promise<boolean> {
       await closeToday(uid, ctx);
       return false;
     default:
-      return readNote(uid, setup ?? null, text);
+      return readMessage(uid, ctx, setup ?? null, text);
   }
 }
 
-/** A note: the server reads the habits and the foods in it at the same time. */
-async function readNote(uid: string, setup: HealthSetupDoc | null, text: string): Promise<boolean> {
-  const tracksTobacco = setup ? setup.tobacco.cigarettes.kind === 'current' || setup.tobacco.hookahPerWeek > 0 : false;
-  const [log, meal] = await Promise.allSettled([parseDayNote(text, tracksTobacco), estimateMealText(text)]);
-  const entry = log.status === 'fulfilled' ? log.value.entry : {};
-  const estimate = meal.status === 'fulfilled' && meal.value.items.length > 0 ? meal.value : null;
-  if (isEmptyEntry(entry) && !estimate) {
-    const failed = log.status === 'rejected' ? log : meal.status === 'rejected' ? meal : null;
-    say(uid, failed ? friendlyError(failed.reason) : NOT_UNDERSTOOD);
+/** Anything else: the server says what it is; only a meal goes on to a confirmation card. */
+async function readMessage(uid: string, ctx: Live, setup: HealthSetupDoc | null, text: string): Promise<boolean> {
+  const message = await classifyMessage(text);
+  switch (message.intent) {
+    case 'chat':
+      say(uid, message.reply ?? GREETING_REPLY);
+      return false;
+    case 'off_topic':
+      say(uid, OFF_TOPIC);
+      return false;
+    case 'medical':
+      say(uid, MEDICAL);
+      return false;
+    case 'unclear':
+      say(uid, NOT_UNDERSTOOD);
+      return false;
+    case 'score': {
+      const score = ctx.profile.healthScore;
+      say(uid, [score === undefined ? null : `Skorun şu an ${n0(score)} / 1000.`, bestNextStep(ctx.days, setup, ctx.todayLog)].filter(Boolean).join(' '));
+      return false;
+    }
+    case 'manual':
+      post(uid, { kind: 'manual', text: MANUAL_HINT, target: 'log' });
+      return false;
+    case 'exercise':
+      post(uid, { kind: 'manual', text: EXERCISE_HINT, target: 'workout' });
+      return false;
+    case 'food':
+      return readMeal(uid, text, message.mentionsManual);
+  }
+}
+
+/** A meal note: the server reads the foods; they are saved only after Ekle. */
+async function readMeal(uid: string, text: string, mentionsManual: boolean): Promise<boolean> {
+  let meal;
+  try {
+    meal = await estimateMealText(text);
+  } catch (e) {
+    say(uid, friendlyError(e));
     return false;
   }
-  const questions = log.status === 'fulfilled' ? log.value.questions : [];
-  post(uid, { kind: 'confirm', note: text, entry, meal: estimate, questions, state: 'open' });
-  // One reading failed (both failing ends above): say which part of the note is missing from the card.
-  if (log.status === 'rejected') {
-    say(uid, SERVER_URL ? `Su, adım, uyku, sigara ve alkolü okuyamadım. ${friendlyError(log.reason)}` : 'Sunucu bağlı olmadığı için su, adım, uyku, sigara ve alkolü okuyamadım.');
-  } else if (meal.status === 'rejected') {
-    say(uid, `Yiyecekleri okuyamadım. ${friendlyError(meal.reason)}`);
+  if (meal.items.length === 0) {
+    // "Listede bulunamadı: …" says more than a plain "not understood".
+    say(uid, meal.note && meal.note.includes('bulunamadı:') ? meal.note : NO_FOOD);
+    return false;
   }
+  post(uid, { kind: 'confirm', note: text, entry: {}, meal, state: 'open' });
+  if (mentionsManual) post(uid, { kind: 'manual', text: MANUAL_ALSO, target: 'log' });
   return true;
 }
 

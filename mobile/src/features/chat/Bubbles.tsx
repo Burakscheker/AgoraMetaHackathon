@@ -106,12 +106,15 @@ export function MessageBubble({
   onFix,
   onChoose,
   onStart,
+  onOpen,
 }: {
   message: Message;
   onAdd: (id: string) => void;
   onFix: (id: string) => void;
   onChoose: (id: string, option: number) => void;
   onStart: () => void;
+  /** Opens the daily log or the workout form. */
+  onOpen: (target: 'log' | 'workout') => void;
 }) {
   switch (message.kind) {
     case 'user':
@@ -127,6 +130,18 @@ export function MessageBubble({
         <BotBubble>
           <BotText>{message.text}</BotText>
           <Button label="Başlangıç sorularına geç" size="md" onPress={onStart} />
+        </BotBubble>
+      );
+    case 'manual':
+      return (
+        <BotBubble>
+          <BotText>{message.text}</BotText>
+          <Button
+            label={message.target === 'log' ? 'Günlük kaydı aç' : 'Antrenman ekle'}
+            size="md"
+            variant="outline"
+            onPress={() => onOpen(message.target)}
+          />
         </BotBubble>
       );
     case 'closed':

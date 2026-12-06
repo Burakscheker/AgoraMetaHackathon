@@ -47,6 +47,8 @@ export type Message =
   | { id: string; kind: 'setup'; text: string }
   /** A closed day: text and the day's items. */
   | { id: string; kind: 'closed'; text: string; items: Record<string, number | null> }
+  /** Sleep, water and the like are entered by hand: text and a button to the daily log (or, for exercise, to Workout). */
+  | { id: string; kind: 'manual'; text: string; target: 'log' | 'workout' }
   | ConfirmMessage
   | FollowUpMessage;
 
