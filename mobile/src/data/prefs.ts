@@ -1,4 +1,4 @@
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
 
@@ -16,4 +16,9 @@ export const watchPrefs =
 
 export async function setPrefs(uid: string, patch: Partial<PrefsDoc>): Promise<void> {
   await setDoc(prefsDoc(uid), patch, { merge: true });
+}
+
+export async function getPrefs(uid: string): Promise<PrefsDoc> {
+  const snap = await getDoc(prefsDoc(uid));
+  return { ...DEFAULT_PREFS, ...(snap.data() as Partial<PrefsDoc> | undefined) };
 }

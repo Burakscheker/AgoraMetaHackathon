@@ -1,6 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import { addToDayLog, getDayLog, isEmptyEntry } from '@/data/daylog';
+import { getPrefs, setPrefs } from '@/data/prefs';
 import { saveMeal } from '@/data/meals';
 import { rememberMeal } from '@/data/myFoods';
 import { logWorkout, workoutKcal, workoutLabel, workoutsSince } from '@/data/workouts';
@@ -22,7 +21,7 @@ import { km, paceOf, parseWorkout } from '@/services/workouts';
 import type { ChatWorkout } from '@/services/workouts';
 
 import { classifyMessage, GREETING_REPLY } from './classify';
-import { busy, current, ensure, findMessage, patchConfirm, patchFollowUp, post, say, update } from './store';
+import { busy, current, ensure, findMessage, patchConfirm, patchFollowUp, post, restored, say, update } from './store';
 import type { ToolStep } from './store';
 
 /** The tools one reply used; the next message posted takes them and shows them above itself. */
@@ -81,7 +80,6 @@ const MANUAL_ALSO = 'I put the food on the card. You can enter sleep, water and 
 const EXERCISE_HINT = 'You can add exercise from the Workout tab; its calories are worked out from the type and duration.';
 const SETUP_FIRST = 'Let’s answer the starting questions first: your score and daily targets are calculated from them.';
 const NOT_CONNECTED = 'The server is not connected, so your score cannot be calculated. Add EXPO_PUBLIC_AI_URL to mobile/.env and restart the app.';
-const FOLLOW_UP_KEY = 'agora.followup.asked';
 
 /** What the chat screen knows live: the profile, the closed days and today's log. */
 export interface Live {
@@ -179,7 +177,8 @@ function postSetupFirst(uid: string) {
 
 /** Opens the chat: sends `q` as the first message, or starts with the log prompt or a greeting. */
 export async function open(uid: string, params: { q?: string; intent?: string }): Promise<void> {
-  ensure(uid);
+  // The day's saved conversation first, so the greeting is not repeated on top of it.
+  await restored(uid);
   const q = params.q?.trim();
   if (q) return send(uid, q);
   const logIntent = params.intent === 'log';
@@ -493,10 +492,11 @@ async function askFollowUp(uid: string): Promise<void> {
   if (!next) return;
   update(uid, () => ({ followUp: 'checking' }));
   const today = isoDay();
-  const asked = await AsyncStorage.getItem(FOLLOW_UP_KEY).catch(() => null);
+  // Kept with the account (settings/prefs), so another device does not ask the same day again.
+  const asked = await getPrefs(uid).then((p) => p.followUpAskedOn ?? null, () => null);
   update(uid, () => ({ followUp: 'done' }));
   if (asked === today) return;
-  await AsyncStorage.setItem(FOLLOW_UP_KEY, today).catch(() => undefined);
+  await setPrefs(uid, { followUpAskedOn: today }).catch(() => undefined);
   post(uid, { kind: 'followup', key: next.key, question: next.question, options: [...next.options], state: 'open' });
 }
 

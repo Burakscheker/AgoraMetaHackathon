@@ -7,9 +7,12 @@ import type { LogCheck } from '@/services/review';
 import type { ChatWorkout } from '@/services/workouts';
 import type { FollowUpKey } from '@/services/survey';
 
+import { loadChat, saveChat } from './history';
+
 /**
- * Today's conversation, kept in memory for the app session: leaving the chat and coming back
- * keeps it, a new day or another account starts fresh. Nothing here is saved anywhere.
+ * Today's conversation. Held in memory while the app runs and saved to users/{uid}/chats/{date}
+ * (features/chat/history.ts) a moment after each change, so it comes back after the app closes or
+ * on another device. A new day or another account starts fresh.
  */
 
 /** One tool the assistant used for a reply, shown above it ("Used 2 tools"). */
@@ -104,15 +107,67 @@ let state = EMPTY;
 let seq = 0;
 const listeners = new Set<() => void>();
 
+// Saving: one write a moment after the last change, and only once the saved conversation of the
+// same day has been read back, so an early greeting never overwrites the day's history.
+const SAVE_DELAY_MS = 800;
+let restoredKey = '';
+let restoring: { key: string; done: Promise<void> } | null = null;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+const keyOf = (s: ChatState) => `${s.uid}|${s.date}`;
+
+function scheduleSave() {
+  if (!state.uid || keyOf(state) !== restoredKey || state.messages.length === 0) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  const { uid, date } = state;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    if (state.uid !== uid || state.date !== date) return;
+    saveChat(uid, date, state.messages).catch((e) => console.warn('Chat not saved', e));
+  }, SAVE_DELAY_MS);
+}
+
 function set(next: ChatState) {
   state = next;
   for (const listener of listeners) listener();
+  scheduleSave();
+}
+
+/** Reads the day's saved conversation once and puts it before anything said meanwhile. */
+function restore(): Promise<void> {
+  const key = keyOf(state);
+  if (!state.uid || restoredKey === key) return Promise.resolve();
+  if (restoring?.key === key) return restoring.done;
+  const { uid, date } = state;
+  const done = loadChat(uid, date)
+    .catch((e) => {
+      console.warn('Chat history not loaded', e);
+      return [] as Message[];
+    })
+    .then((saved) => {
+      if (keyOf(state) !== key) return;
+      restoredKey = key;
+      const known = new Set(saved.map((m) => m.id));
+      const messages = [...saved, ...state.messages.filter((m) => !known.has(m.id))];
+      set({ ...state, messages, closedToday: state.closedToday || saved.some((m) => m.kind === 'closed') });
+    })
+    .finally(() => {
+      if (restoring?.key === key) restoring = null;
+    });
+  restoring = { key, done };
+  return done;
 }
 
 /** Starts a fresh conversation on a new day (the setup is kept) or for another account. */
 export function ensure(uid: string): void {
   if (state.uid !== uid) set(blank(uid));
   else if (state.date !== isoDay()) set(blank(uid, state));
+  void restore();
+}
+
+/** Resolves once the day's saved conversation is in the store. */
+export function restored(uid: string): Promise<void> {
+  ensure(uid);
+  return restore();
 }
 
 export const current = () => state;
@@ -123,7 +178,8 @@ export function update(uid: string, change: (s: ChatState) => Partial<ChatState>
 }
 
 export function post(uid: string, message: NewMessage): string {
-  const id = String(++seq);
+  // Unique across app sessions too, since restored messages keep their ids.
+  const id = `${Date.now().toString(36)}-${++seq}`;
   update(uid, (s) => ({ messages: [...s.messages, { ...message, id }] }));
   return id;
 }

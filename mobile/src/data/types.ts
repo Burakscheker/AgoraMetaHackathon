@@ -17,6 +17,7 @@ import type { DocumentSnapshot, Timestamp } from 'firebase/firestore';
  *   users/{uid}/friends/{friendUid}  FriendDoc      private: people you follow on the Friends tab
  *   users/{uid}/groups/{groupId}     GroupMembershipDoc private: groups joined with a code
  *   users/{uid}/settings/prefs       PrefsDoc       private
+ *   users/{uid}/chats/{yyyy-mm-dd}   (features/chat/history.ts) private: the day's chat messages
  *   posts/{auto}                     PostDoc        public to signed-in users
  *   posts/{id}/likes/{uid}           LikeDoc
  *
@@ -232,6 +233,8 @@ export interface PrefsDoc {
   eveningReminder: boolean;
   /** Tell me when a friend congratulates me. Saved only, as above. */
   cheers: boolean;
+  /** Day (yyyy-mm-dd) the chat last asked a skipped survey question; at most one a day. */
+  followUpAskedOn?: string;
 }
 
 export interface ActivityDoc {
