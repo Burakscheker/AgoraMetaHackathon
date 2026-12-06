@@ -3,16 +3,21 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Composer } from '@/features/chat/Composer';
+import { useSignedIn } from '@/lib/auth';
+import { n0 } from '@/lib/format';
 import { H1, Screen } from '@/ui/components';
-import { C, typo } from '@/ui/theme';
+import { C, num, typo } from '@/ui/theme';
 
 const ASK_WHY = 'Skorum bu hafta neden düştü?';
 const ASK_NEXT = 'Bugün ne yapsam en çok işe yarar?';
 
-/** Home: one question and four ways in. Everything opens the chat, except the meal photo. */
+/** Home: one question and five ways in. Questions and meals open the chat; the photo and the daily log have their own screens. */
 export default function HomeScreen() {
   const router = useRouter();
+  const { profile } = useSignedIn();
   const [text, setText] = useState('');
+  // Live from the profile: closing the day in the chat moves it here too.
+  const score = profile?.healthScore;
 
   const ask = (q: string) => router.push({ pathname: '/chat', params: { q } });
 
@@ -26,34 +31,55 @@ export default function HomeScreen() {
   const rows = [
     { label: ASK_WHY, onPress: () => ask(ASK_WHY) },
     { label: ASK_NEXT, onPress: () => ask(ASK_NEXT) },
-    { label: 'Ne yediğimi, içtiğimi yazayım', onPress: () => router.push({ pathname: '/chat', params: { intent: 'log' } }) },
+    { label: 'Böyle devam edersem skorum ne olur?', onPress: () => router.push('/future') },
+    { label: 'Ne yediğimi yazayım', onPress: () => router.push({ pathname: '/chat', params: { intent: 'log' } }) },
     { label: 'Öğün fotoğrafı çekeyim', onPress: () => router.push('/camera') },
+    { label: 'Uyku, su ve adımımı gireyim', onPress: () => router.push('/log') },
   ];
 
   return (
-    <Screen gap={24} contentStyle={styles.content} footer={<Composer value={text} onChangeText={setText} onSend={send} placeholder="Bir şey sor" />}>
-      <H1>Bugün ne konuşalım?</H1>
-      <View style={styles.list}>
-        {rows.map((row) => (
+    <Screen gap={0} contentStyle={styles.content} footer={<Composer value={text} onChangeText={setText} onSend={send} placeholder="Bir şey sor" />}>
+      {/* Top left, outside the centered block, so it stays put however tall the rest is. */}
+      <View style={styles.top}>
+        {score !== undefined ? (
           <Pressable
-            key={row.label}
-            onPress={row.onPress}
+            onPress={() => router.push('/you')}
             accessibilityRole="button"
-            accessibilityLabel={row.label}
-            style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
-            <Text style={[styles.rowText, { flexShrink: 1 }]}>{row.label}</Text>
-            <Text style={[styles.rowText, { color: C.mute }]} accessibilityElementsHidden importantForAccessibility="no">
-              ›
-            </Text>
+            accessibilityLabel={`Sağlık skorun ${n0(score)} / 1000. Ayrıntılar için dokun.`}
+            style={({ pressed }) => [styles.score, pressed && { opacity: 0.6 }]}>
+            <Text style={num(32, 'extrabold')}>{n0(score)}</Text>
+            <Text style={styles.scoreUnit}>/ 1000</Text>
           </Pressable>
-        ))}
+        ) : null}
+      </View>
+      <View style={styles.center}>
+        <H1>Bugün ne konuşalım?</H1>
+        <View style={styles.list}>
+          {rows.map((row) => (
+            <Pressable
+              key={row.label}
+              onPress={row.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={row.label}
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+              <Text style={[styles.rowText, { flexShrink: 1 }]}>{row.label}</Text>
+              <Text style={[styles.rowText, { color: C.mute }]} accessibilityElementsHidden importantForAccessibility="no">
+                ›
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center', paddingTop: 20, paddingBottom: 20 },
+  content: { flexGrow: 1, paddingTop: 12, paddingBottom: 20 },
+  top: { minHeight: 44, flexDirection: 'row' },
+  score: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: 44 },
+  scoreUnit: { ...typo.small, color: C.mute },
+  center: { flexGrow: 1, justifyContent: 'center', gap: 24, paddingTop: 8 },
   list: { borderTopWidth: 1, borderTopColor: C.line },
   row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderBottomColor: C.line },
   rowText: { ...typo.body, lineHeight: 22 },
