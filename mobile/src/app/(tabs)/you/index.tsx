@@ -198,29 +198,6 @@ export default function YouScreen() {
 
       {error ? <Notice tone="error">{friendlyError(error)}</Notice> : null}
 
-      {/* What the chat answers, one tap away: the same texts, from the same closed days. */}
-      {hasScore ? (
-        <Section title="Your score">
-          <ListCard>
-            <ScoreRow title="If you keep this up" subtitle="Current you and changed you: where your score is headed" onPress={() => router.push('/future')} />
-            <ScoreRow title="Daily log" subtitle="Sleep, water, steps, tobacco and alcohol" onPress={() => router.push('/log')} />
-            <ScoreRow
-              title="Close the day"
-              subtitle={closedToday ? 'Today is closed' : "Today's points go into your score"}
-              onPress={() => router.push({ pathname: '/chat', params: { q: 'Close the day' } })}
-              disabled={closedToday || metrics.daysLoading}
-            />
-            {!metrics.daysLoading ? (
-              <>
-                <ScoreRow title="Why did my score change?" text={explainChange(metrics.days)} />
-                <ScoreRow title="This week's summary" text={weekSummary(metrics.days)} />
-                <ScoreRow title="What would help most today?" text={bestNextStep(metrics.days, metrics.setup, log.data)} last />
-              </>
-            ) : null}
-          </ListCard>
-        </Section>
-      ) : null}
-
       <Section title="Latest logs" right={!recordsLoading && records ? dayLabel(records.date, today) : undefined}>
         <ListCard>
           <RecordRow
@@ -282,6 +259,29 @@ export default function YouScreen() {
       </Section>
 
       <ProjectionSection />
+
+      {/* What the chat answers, one tap away: the same texts, from the same closed days. */}
+      {hasScore ? (
+        <Section title="Your score">
+          <ListCard>
+            <ScoreRow title="If you keep this up" subtitle="Current you and changed you: where your score is headed" onPress={() => router.push('/future')} />
+            <ScoreRow title="Daily log" subtitle="Sleep, water, steps, tobacco and alcohol" onPress={() => router.push('/log')} />
+            <ScoreRow
+              title="Close the day"
+              subtitle={closedToday ? 'Today is closed' : "Today's points go into your score"}
+              onPress={() => router.push({ pathname: '/chat', params: { q: 'Close the day' } })}
+              disabled={closedToday || metrics.daysLoading}
+            />
+            {!metrics.daysLoading ? (
+              <>
+                <ScoreRow title="Why did my score change?" text={explainChange(metrics.days)} />
+                <ScoreRow title="This week's summary" text={weekSummary(metrics.days)} />
+                <ScoreRow title="What would help most today?" text={bestNextStep(metrics.days, metrics.setup, log.data)} last />
+              </>
+            ) : null}
+          </ListCard>
+        </Section>
+      ) : null}
     </Screen>
   );
 }
