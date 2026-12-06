@@ -37,7 +37,7 @@ export function workoutKcal(type: WorkoutType, minutes: number, intensity: Inten
 /** Saves a workout. The minutes count towards that day's activity when the day is closed. */
 export async function logWorkout(
   uid: string,
-  w: { type: WorkoutType; minutes: number; intensity: Intensity; date: string; weightKg?: number },
+  w: { type: WorkoutType; minutes: number; intensity: Intensity; date: string; weightKg?: number; distanceKm?: number | null },
 ): Promise<void> {
   await addDoc(workoutsCol(uid), {
     type: w.type,
@@ -45,8 +45,15 @@ export async function logWorkout(
     intensity: w.intensity,
     date: w.date,
     kcal: workoutKcal(w.type, w.minutes, w.intensity, w.weightKg),
+    ...(w.distanceKm ? { distanceKm: w.distanceKm } : {}),
     createdAt: serverTimestamp(),
   });
+}
+
+/** Workouts from `date` (yyyy-mm-dd) on, for this week's progress in the chat. */
+export async function workoutsSince(uid: string, date: string): Promise<WorkoutDoc[]> {
+  const snap = await getDocs(query(workoutsCol(uid), where('date', '>=', date)));
+  return snap.docs.map((d) => d.data() as WorkoutDoc);
 }
 
 export async function deleteWorkout(uid: string, id: string): Promise<void> {

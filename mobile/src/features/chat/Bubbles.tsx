@@ -5,8 +5,10 @@ import type { StyleProp, TextStyle } from 'react-native';
 
 import { DayItems } from '@/components/DayItems';
 import { n0 } from '@/lib/format';
+import { INTENSITIES, workoutLabel } from '@/data/workouts';
 import { describeEntry } from '@/services/insights';
 import { foodName } from '@/services/portions';
+import { km, paceOf } from '@/services/workouts';
 import { Button, Chip } from '@/ui/components';
 import { Glyph } from '@/ui/icons';
 import { C, F, RADIUS, typo } from '@/ui/theme';
@@ -41,13 +43,23 @@ export function TypingBubble() {
 function ConfirmBubble({ message, onAdd, onFix }: { message: ConfirmMessage; onAdd: () => void; onFix: () => void }) {
   const { meal, state } = message;
   const items = meal?.items ?? [];
+  const w = message.workout;
+  const pace = w ? paceOf(w) : null;
   const rows = [
+    ...(w && w.minutes
+      ? [
+          { label: workoutLabel(w.type), value: `${w.minutes} min` },
+          ...(w.distanceKm ? [{ label: 'Distance', value: km(w.distanceKm) }] : []),
+          ...(pace ? [{ label: 'Pace', value: pace }] : []),
+          { label: 'Effort', value: INTENSITIES.find((i) => i.id === w.intensity)?.label ?? 'Moderate' },
+        ]
+      : []),
     ...describeEntry(message.entry),
     ...items.map((i) => ({ label: foodName(i), value: `${n0(i.kcal)} kcal` })),
     ...(meal && items.length > 0 ? [{ label: 'Total', value: `${n0(meal.totalKcal)} kcal` }] : []),
   ];
   // After a partial save (the log added, the meal not) only Add is offered again.
-  const started = Boolean(message.total || message.mealSaved);
+  const started = Boolean(message.total || message.mealSaved || message.workoutSaved);
   return (
     <BotBubble wide>
       <BotText>Add these to today?</BotText>

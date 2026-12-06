@@ -204,6 +204,8 @@ export interface WorkoutDoc {
   date: string;
   /** Estimated energy: MET × body weight × hours (data/workouts.ts). */
   kcal: number;
+  /** Kilometres, when logged from the chat with a distance. */
+  distanceKm?: number;
   createdAt: Timestamp;
 }
 

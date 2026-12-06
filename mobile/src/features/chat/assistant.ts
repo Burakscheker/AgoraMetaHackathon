@@ -2,8 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { addToDayLog, getDayLog, isEmptyEntry } from '@/data/daylog';
 import { saveMeal } from '@/data/meals';
+import { logWorkout, workoutKcal, workoutLabel, workoutsSince } from '@/data/workouts';
+import { WEEKLY_GOAL } from '@/features/workout/helpers';
 import type { DayDoc, HealthSetupDoc, LogEntry, UserProfile, WithId } from '@/data/types';
-import { isoDay } from '@/lib/dates';
+import { isoDay, weekDates } from '@/lib/dates';
 import { friendlyError } from '@/lib/errors';
 import { firstName, n0, n1, signed } from '@/lib/format';
 import { estimateMealText } from '@/services/ai';
@@ -13,6 +15,8 @@ import { afterAdd, bestNextStep, describeEntry, explainChange, weekSummary } fro
 import { totalsOf } from '@/services/portions';
 import { recordActivity } from '@/services/scoring';
 import { answerFollowUp, pendingFollowUps } from '@/services/survey';
+import { km, paceOf, parseWorkout } from '@/services/workouts';
+import type { ChatWorkout } from '@/services/workouts';
 
 import { classifyMessage, GREETING_REPLY } from './classify';
 import { busy, current, ensure, findMessage, patchConfirm, patchFollowUp, post, say, update } from './store';
@@ -35,6 +39,20 @@ const entryText = (e: LogEntry) =>
   describeEntry(e)
     .map((r) => `${r.label.toLowerCase()} ${r.value}`)
     .join(', ');
+
+const INTENSITY_WORD = { light: 'easy', moderate: 'moderate', high: 'hard' } as const;
+
+/** "run 30 min, 5 km, moderate". */
+const workoutText = (w: ChatWorkout) =>
+  [`${workoutLabel(w.type).toLowerCase()}${w.minutes ? ` ${w.minutes} min` : ''}`, w.distanceKm ? km(w.distanceKm) : null, INTENSITY_WORD[w.intensity]].filter(Boolean).join(', ');
+
+/** "That’s 3 of 4 workouts this week, 95 minutes in all. One more to reach your weekly goal." */
+function weekProgress(done: { minutes: number }[]): string {
+  const minutes = done.reduce((s, w) => s + w.minutes, 0);
+  const left = WEEKLY_GOAL - done.length;
+  if (left <= 0) return `That’s ${done.length} workouts this week, ${n0(minutes)} minutes in all: your weekly goal of ${WEEKLY_GOAL} is reached.`;
+  return `That’s ${done.length} of ${WEEKLY_GOAL} workouts this week, ${n0(minutes)} minutes in all. ${left === 1 ? 'One more' : `${left} more`} to reach your weekly goal.`;
+}
 
 /** Whether the start questions say the person smokes or uses hookah, so the parser asks about it. */
 const tracksTobacco = (setup: HealthSetupDoc | null) => setup?.tobacco.cigarettes.kind === 'current' || (setup?.tobacco.hookahPerWeek ?? 0) > 0;
@@ -279,11 +297,32 @@ async function readMessage(uid: string, ctx: Live, setup: HealthSetupDoc | null,
       return true;
     }
     case 'exercise':
-      post(uid, { kind: 'manual', text: EXERCISE_HINT, target: 'workout', tools: trace.take() });
-      return false;
+      return readWorkout(uid, text, trace);
     case 'food':
       return readMeal(uid, text, setup, message.mentionsManual, trace);
   }
+}
+
+/** A workout note: the server reads kind, minutes and distance; it is saved to the Workout tab only after Add. */
+async function readWorkout(uid: string, text: string, trace: Trace): Promise<boolean> {
+  let workout: ChatWorkout | null = null;
+  try {
+    workout = await parseWorkout(text);
+    if (SERVER_URL) trace.use('parse_workout', workout ? workoutText(workout) : 'no workout found');
+  } catch {
+    trace.use('parse_workout', 'failed');
+  }
+  if (!workout) {
+    post(uid, { kind: 'manual', text: EXERCISE_HINT, target: 'workout', tools: trace.take() });
+    return false;
+  }
+  if (workout.minutes === null) {
+    const what = workoutLabel(workout.type).toLowerCase();
+    say(uid, `How long was your ${what === 'other' ? 'workout' : what}? Write it with the time, like “ran 30 min, 5 km”, and I’ll put it on a card.`, trace.take());
+    return false;
+  }
+  post(uid, { kind: 'confirm', note: text, entry: {}, meal: null, workout, state: 'open', tools: trace.take() });
+  return true;
 }
 
 /** A meal note: the server reads the foods; they are saved only after Add. */
@@ -345,13 +384,49 @@ export async function add(uid: string, id: string): Promise<void> {
       // Points and badges are extras: the meal is saved even if they fail.
       badges = await recordActivity(uid, { type: 'meal_logged' }, ctx.profile.badges ?? []).catch(() => []);
     }
+    // A workout goes to the Workout tab (and today's activity when the day is closed).
+    const workout = card.workout?.minutes ? card.workout : null;
+    let workoutLines: (string | null)[] = [];
+    if (workout && workout.minutes) {
+      const kcal = workoutKcal(workout.type, workout.minutes, workout.intensity, current().setup?.body?.weightKg || undefined);
+      if (!card.workoutSaved) {
+        await logWorkout(uid, {
+          type: workout.type,
+          minutes: workout.minutes,
+          intensity: workout.intensity,
+          date: isoDay(),
+          weightKg: current().setup?.body?.weightKg || undefined,
+          distanceKm: workout.distanceKm,
+        });
+        patchConfirm(uid, id, { workoutSaved: true });
+        trace.use('save_workout', `${workoutText(workout)}, ≈${n0(kcal)} kcal`);
+        const more = await recordActivity(uid, { type: 'workout_logged', meta: { minutes: workout.minutes } }, ctx.profile.badges ?? []).catch(() => []);
+        badges = [...badges, ...more];
+      }
+      const pace = paceOf(workout);
+      workoutLines = [
+        `${workoutLabel(workout.type)} saved: ${workout.minutes} min${workout.distanceKm ? `, ${km(workout.distanceKm)}` : ''}${pace ? ` at ${pace}` : ''}, about ${n0(kcal)} kcal.`,
+      ];
+      try {
+        const week = weekDates();
+        const done = (await workoutsSince(uid, week[0])).filter((w) => week.includes(w.date));
+        trace.use('check_weekly_goal', `${done.length} of ${WEEKLY_GOAL} workouts this week`);
+        workoutLines.push(weekProgress(done));
+      } catch {
+        // The progress line is an extra: the workout is saved.
+      }
+      if (closed) workoutLines.push('Today’s score is already closed, so these minutes count from tomorrow’s activity on.');
+    }
     // The offline estimate is a fixed sample, not the person's meal: the reply says so.
     const mealLine = meal ? `${meal.model === 'mock' ? 'Sample meal' : 'Meal'} saved: ${n0(meal.totalKcal)} kcal.` : null;
-    let lines: (string | null)[];
-    if (!closed) lines = [afterAdd(card.entry, total ?? ctx.todayLog, current().setup ?? null), mealLine];
-    else if (hasEntry) lines = [mealLine, 'Today’s score is already closed; water, steps and the rest count from tomorrow.'];
-    else lines = [mealLine, 'Today’s score is already closed, so this meal won’t count toward it.'];
-    patchConfirm(uid, id, { state: 'added', outcome: !closed ? 'Added' : meal ? 'Meal added' : 'Not added' });
+    let lines: (string | null)[] = [];
+    if (hasEntry || meal) {
+      if (!closed) lines = [afterAdd(card.entry, total ?? ctx.todayLog, current().setup ?? null), mealLine];
+      else if (hasEntry) lines = [mealLine, 'Today’s score is already closed; water, steps and the rest count from tomorrow.'];
+      else lines = [mealLine, 'Today’s score is already closed, so this meal won’t count toward it.'];
+    } else if (workout) lines = ['Added.'];
+    lines = [...lines, ...workoutLines];
+    patchConfirm(uid, id, { state: 'added', outcome: !closed || workout ? 'Added' : meal ? 'Meal added' : 'Not added' });
     if (!closed && hasEntry) trace.use('check_daily_targets', current().setup?.targets ? 'compared with your targets' : 'no targets yet');
     say(uid, [...lines.filter((l) => l !== null), ...badgeLines(badges)].join(' '), trace.take());
     if (!closed && card.questions?.length) say(uid, ['Before you close the day, you can also tell me:', ...card.questions].join('\n'));
